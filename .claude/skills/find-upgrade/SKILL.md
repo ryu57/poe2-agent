@@ -25,6 +25,9 @@ the current item in its **finished** state, not only as it is now.
   first with `poe2_currency_check`.
 - The trade site allows about 30 searches per 5 minutes. Plan a few good ones: the ideal item, a cheaper
   version, and the base or mod the player prefers.
+- Check each listing's price yourself, because the site's budget filter lets some over-budget items
+  through.
+- Check body armour and amulet prices before spending most of the budget on a weapon.
 - If a search finds nothing, check the wording with `poe2_trade_stats` before saying the item doesn't
   exist. "Allocates X" on amulets is an enchant: `enchant.stat_2954116742|<passive id>`.
 - "to Level of all Attack Skills" and "to Level of all Melee Skills" are different mods.

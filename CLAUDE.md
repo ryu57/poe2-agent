@@ -40,6 +40,9 @@ made the answer better or faster.
 - Judge every change on **each main skill**, and check all of that skill's supports. They decide which
   stats count.
 - For anything the player might buy, use the `find-upgrade` skill.
+- Suggest passives for the next 3 points only, in order, with the cost of each. Offer refunds before
+  asking for more levels.
+- If the player says they're dying, compare defence before damage.
 
 ## Choosing a tool
 
