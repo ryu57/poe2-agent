@@ -1,0 +1,17 @@
+# Prettier also reads this file, so build output must be listed here.
+
+# Application and docker compose environment variables.
+/.env
+
+# Ignore build output
+/dist
+
+# TypeScript build info.
+/tsconfig.tsbuildinfo
+
+# Node modules
+/node_modules
+
+# Code coverage stuff.
+/coverage
+/junit.xml

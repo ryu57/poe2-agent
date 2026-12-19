@@ -12,21 +12,8 @@
 /.specs
 /.plans
 
-# Application and docker compose environment variables.
-/.env
-
-# Ignore build output
-/dist
-
-# TypeScript build info.
-/tsconfig.tsbuildinfo
-
-# Node modules
-/node_modules
-
-# Code coverage stuff.
-/coverage
-/junit.xml
-
 # My temporary files
 TODO.md
+
+# Private build notes. Copy MY_BUILD.example.md to create it.
+/MY_BUILD.md

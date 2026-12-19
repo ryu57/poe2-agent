@@ -1,0 +1,570 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { deflateRawSync, deflateSync } from 'zlib';
+
+vi.mock('../services/api.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../services/api.js')>();
+  return {
+    ...actual,
+    fetchPobbinCode: vi.fn(),
+    fetchPoeNinjaCode: vi.fn(),
+    fetchCharacterPobCode: vi.fn(),
+    resolvePob2BuildsPath: vi.fn(),
+    listPob2Builds: vi.fn(),
+    readPob2Build: vi.fn(),
+  };
+});
+
+import {
+  fetchPobbinCode,
+  fetchPoeNinjaCode,
+  fetchCharacterPobCode,
+  resolvePob2BuildsPath,
+  listPob2Builds,
+  readPob2Build,
+  type PobBuild,
+} from '../services/api.js';
+import { formatBuildMarkdown, registerPobTools } from './pob.js';
+
+type ToolHandler = (args: Record<string, unknown>) => Promise<{
+  content: Array<{ type: string; text: string }>;
+  isError?: boolean;
+}>;
+
+function createMockServer() {
+  const handlers = new Map<string, ToolHandler>();
+  const mockServer = {
+    registerTool: vi.fn((name: string, _opts: unknown, handler: ToolHandler) => {
+      handlers.set(name, handler);
+    }),
+  } as unknown as McpServer;
+
+  return { mockServer, handlers };
+}
+
+function createMinimalPobCode(format: 'raw' | 'zlib' = 'raw'): string {
+  const xml = `
+<PathOfBuilding>
+  <Build className="Witch" ascendClassName="Necromancer" level="90"></Build>
+  <Items></Items>
+  <Skills></Skills>
+  <Tree activeSpec="1"><Spec treeVersion="0.4"><URL></URL></Spec></Tree>
+  <Config></Config>
+  <Notes></Notes>
+</PathOfBuilding>`;
+  const compressed =
+    format === 'raw'
+      ? deflateRawSync(Buffer.from(xml, 'utf-8'))
+      : deflateSync(Buffer.from(xml, 'utf-8'));
+  return compressed.toString('base64').replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+function createMockBuild(overrides: Partial<PobBuild> = {}): PobBuild {
+  return {
+    metadata: {
+      className: 'Witch',
+      ascendancy: 'Necromancer',
+      level: 90,
+      bandit: null,
+      pantheonMajor: null,
+      pantheonMinor: null,
+      mainSocketGroup: null,
+    },
+    items: [],
+    skills: [],
+    tree: {
+      version: '0.4',
+      activeSpec: 1,
+      allocatedNodes: [],
+      masteryEffects: [],
+      chosenEffects: {},
+      attributeNodes: {},
+      weaponSetNodes: {},
+    },
+    resolvedTree: null,
+    stats: {},
+    config: {},
+    notes: '',
+    xmlSource: 'code',
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('poe2_pob_decode', () => {
+  it('fetches and decodes pobb.in URL', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue(null);
+    const pobCode = createMinimalPobCode('raw');
+    vi.mocked(fetchPobbinCode).mockResolvedValue(pobCode);
+
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_decode')!;
+
+    const result = await handler({ code: 'https://pobb.in/test123' });
+
+    expect(fetchPobbinCode).toHaveBeenCalledWith('test123');
+    expect(result.isError).toBeUndefined();
+    expect(result.content[0]?.text).toContain('pobb.in/test123');
+    expect(result.content[0]?.text).toContain('Necromancer');
+    expect(result.content[0]?.text).toContain('Level 90');
+  });
+
+  it('fetches and decodes poe.ninja PoB URL', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue(null);
+    const pobCode = createMinimalPobCode('raw');
+    vi.mocked(fetchPoeNinjaCode).mockResolvedValue(pobCode);
+
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_decode')!;
+
+    const result = await handler({ code: 'https://poe.ninja/poe2/pob/19f0c' });
+
+    expect(fetchPoeNinjaCode).toHaveBeenCalledWith('19f0c');
+    expect(result.isError).toBeUndefined();
+    expect(result.content[0]?.text).toContain('poe.ninja/poe2/pob/19f0c');
+    expect(result.content[0]?.text).toContain('Necromancer');
+    expect(result.content[0]?.text).toContain('Level 90');
+  });
+
+  it('fetches and decodes pob2://poeninja/ protocol URL', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue(null);
+    const pobCode = createMinimalPobCode('raw');
+    vi.mocked(fetchPoeNinjaCode).mockResolvedValue(pobCode);
+
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_decode')!;
+
+    const result = await handler({ code: 'pob2://poeninja/19f0c' });
+
+    expect(fetchPoeNinjaCode).toHaveBeenCalledWith('19f0c');
+    expect(result.isError).toBeUndefined();
+    expect(result.content[0]?.text).toContain('Necromancer');
+  });
+
+  it('reads local build by filename', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue('/path/to/builds');
+    vi.mocked(readPob2Build).mockReturnValue(createMockBuild());
+
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_decode')!;
+
+    const result = await handler({ code: 'MyNecromancer' });
+
+    expect(readPob2Build).toHaveBeenCalledWith('/path/to/builds', 'MyNecromancer');
+    expect(result.isError).toBeUndefined();
+    expect(result.content[0]?.text).toContain('local: MyNecromancer');
+    expect(result.content[0]?.text).toContain('Necromancer');
+  });
+
+  it('rejects raw base64 codes with helpful guidance (no builds dir)', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue(null);
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_decode')!;
+
+    const result = await handler({ code: 'eNrtVV1v2jAUfebXNotValid...' });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('not a recognized build URL');
+    expect(result.content[0]?.text).toContain('pobb.in');
+    expect(result.content[0]?.text).toContain('poe.ninja');
+  });
+
+  it('rejects raw base64 codes with helpful guidance (with builds dir)', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue('/path/to/builds');
+    vi.mocked(readPob2Build).mockReturnValue(null);
+
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_decode')!;
+
+    const pobCode = createMinimalPobCode('raw');
+    const result = await handler({ code: pobCode });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('No local build matching');
+    expect(result.content[0]?.text).toContain('pobb.in');
+    expect(result.content[0]?.text).toContain('corrupted in chat transit');
+  });
+
+  it('returns isError when pobb.in fetch fails', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue(null);
+    vi.mocked(fetchPobbinCode).mockRejectedValue(new Error('paste not found'));
+
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_decode')!;
+
+    const result = await handler({ code: 'pobb.in/invalid' });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('paste not found');
+  });
+
+  it('returns isError when local build not found and no match', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue('/path/to/builds');
+    vi.mocked(readPob2Build).mockReturnValue(null);
+
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_decode')!;
+
+    const result = await handler({ code: 'NonexistentBuild' });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('No local build matching');
+  });
+});
+
+describe('poe2_pob_local_builds', () => {
+  it('returns isError when builds directory not found', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue(null);
+
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_local_builds')!;
+
+    const result = await handler({});
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('not found');
+  });
+
+  it('returns empty message when no builds exist', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue('/path/to/builds');
+    vi.mocked(listPob2Builds).mockReturnValue([]);
+
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_local_builds')!;
+
+    const result = await handler({});
+
+    expect(result.isError).toBeUndefined();
+    expect(result.content[0]?.text).toContain('No build files found');
+  });
+
+  it('returns formatted list of builds', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue('/path/to/builds');
+    vi.mocked(listPob2Builds).mockReturnValue([
+      {
+        filename: 'Necromancer_Build',
+        className: 'Witch',
+        ascendancy: 'Necromancer',
+        level: 95,
+        lastModified: new Date('2026-02-20'),
+      },
+      {
+        filename: 'Ranger_Build',
+        className: 'Ranger',
+        ascendancy: 'Deadeye',
+        level: 85,
+        lastModified: new Date('2026-02-15'),
+      },
+    ]);
+
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_local_builds')!;
+
+    const result = await handler({});
+
+    expect(result.isError).toBeUndefined();
+    expect(result.content[0]?.text).toContain('Found 2 build(s)');
+    expect(result.content[0]?.text).toContain('Necromancer_Build');
+    expect(result.content[0]?.text).toContain('Necromancer (Witch)');
+    expect(result.content[0]?.text).toContain('Lv95');
+    expect(result.content[0]?.text).toContain('2026-02-20');
+  });
+
+  it('handles builds without ascendancy', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue('/path/to/builds');
+    vi.mocked(listPob2Builds).mockReturnValue([
+      {
+        filename: 'Basic_Build',
+        className: 'Marauder',
+        ascendancy: null,
+        level: 50,
+        lastModified: new Date('2026-02-10'),
+      },
+    ]);
+
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_local_builds')!;
+
+    const result = await handler({});
+
+    expect(result.content[0]?.text).toContain('Marauder');
+    expect(result.content[0]?.text).not.toContain('null');
+  });
+});
+
+describe('poe2_pob_compare', () => {
+  it('compares a profile character URL against a ladder character URL', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue(null);
+    vi.mocked(fetchPoeNinjaCode).mockClear();
+    vi.mocked(fetchCharacterPobCode).mockClear();
+    vi.mocked(fetchCharacterPobCode)
+      .mockResolvedValueOnce({ code: createMinimalPobCode(), ageSeconds: 3720 })
+      .mockResolvedValueOnce({ code: createMinimalPobCode(), ageSeconds: null });
+
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_compare')!;
+
+    const result = await handler({
+      current:
+        'https://poe.ninja/poe2/profile/Example-1234/conquerorsofwraeclast/character/ExampleChar',
+      reference:
+        'https://poe.ninja/poe2/builds/conquerorsofwraeclast/character/heygyus-0416/ResurrectEndlessFlame#i=0',
+    });
+
+    expect(fetchCharacterPobCode).toHaveBeenCalledWith({
+      account: 'Example-1234',
+      leagueSlug: 'conquerorsofwraeclast',
+      character: 'ExampleChar',
+    });
+    expect(fetchCharacterPobCode).toHaveBeenCalledWith({
+      account: 'heygyus-0416',
+      leagueSlug: 'conquerorsofwraeclast',
+      character: 'ResurrectEndlessFlame',
+    });
+    expect(fetchPoeNinjaCode).not.toHaveBeenCalled();
+    expect(result.isError).toBeUndefined();
+    expect(result.content[0]?.text).toMatch(/Current:.*\n\*Copy age: 1 h 2 min/);
+    expect(result.content[0]?.text).toMatch(/Reference:.*\n\*Copy age: not reported/);
+    expect(result.content[0]?.text).toContain('Build Comparison');
+  });
+
+  it('compares two pobb.in URLs', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue(null);
+    const pobCode = createMinimalPobCode();
+    vi.mocked(fetchPobbinCode).mockResolvedValue(pobCode);
+
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_compare')!;
+
+    const result = await handler({
+      current: 'https://pobb.in/build1',
+      reference: 'https://pobb.in/build2',
+    });
+
+    expect(fetchPobbinCode).toHaveBeenCalledWith('build1');
+    expect(fetchPobbinCode).toHaveBeenCalledWith('build2');
+    expect(result.isError).toBeUndefined();
+    expect(result.content[0]?.text).toContain('Build Comparison');
+    expect(result.content[0]?.text).toContain('Current:');
+    expect(result.content[0]?.text).toContain('Reference:');
+  });
+
+  it('compares local build with pobb.in URL', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue('/path/to/builds');
+    const mockBuild = createMockBuild();
+    vi.mocked(readPob2Build).mockReturnValue(mockBuild);
+    const pobCode = createMinimalPobCode();
+    vi.mocked(fetchPobbinCode).mockResolvedValue(pobCode);
+
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_compare')!;
+
+    const result = await handler({
+      current: 'MyLocalBuild',
+      reference: 'https://pobb.in/guide123',
+    });
+
+    expect(readPob2Build).toHaveBeenCalledWith('/path/to/builds', 'MyLocalBuild');
+    expect(fetchPobbinCode).toHaveBeenCalledWith('guide123');
+    expect(result.isError).toBeUndefined();
+  });
+
+  it('compares two local builds', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue('/path/to/builds');
+    const mockBuild = createMockBuild();
+    vi.mocked(readPob2Build).mockReturnValue(mockBuild);
+
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_compare')!;
+
+    const result = await handler({
+      current: 'Build1',
+      reference: 'Build2',
+    });
+
+    expect(readPob2Build).toHaveBeenCalledWith('/path/to/builds', 'Build1');
+    expect(readPob2Build).toHaveBeenCalledWith('/path/to/builds', 'Build2');
+    expect(result.isError).toBeUndefined();
+  });
+
+  it('returns isError when current build cannot be resolved', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue(null);
+
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_compare')!;
+
+    const result = await handler({
+      current: 'invalid-code',
+      reference: 'pobb.in/guide123',
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('Could not resolve current build');
+  });
+
+  it('returns isError when reference build cannot be resolved', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue('/path/to/builds');
+    const mockBuild = createMockBuild();
+    vi.mocked(readPob2Build)
+      .mockReturnValueOnce(mockBuild) // current resolves
+      .mockReturnValueOnce(null); // reference fails
+
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_compare')!;
+
+    const result = await handler({
+      current: 'ValidBuild',
+      reference: 'NonexistentBuild',
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain('Could not resolve reference build');
+  });
+
+  it('shows item differences in comparison output', async () => {
+    vi.mocked(resolvePob2BuildsPath).mockReturnValue('/path/to/builds');
+    const currentBuild = createMockBuild({
+      items: [
+        {
+          slot: 'Helmet',
+          rarity: 'Rare',
+          name: 'Old Helm',
+          base: 'Iron Hat',
+          itemLevel: 50,
+          levelRequirement: 0,
+          quality: 0,
+          armour: 50,
+          evasion: 0,
+          energyShield: 0,
+          sockets: null,
+          implicits: [],
+          explicits: ['+10 to Life'],
+          corrupted: false,
+        },
+      ],
+    });
+    const referenceBuild = createMockBuild({
+      items: [
+        {
+          slot: 'Helmet',
+          rarity: 'Rare',
+          name: 'New Helm',
+          base: 'Steel Helm',
+          itemLevel: 80,
+          levelRequirement: 0,
+          quality: 0,
+          armour: 150,
+          evasion: 0,
+          energyShield: 0,
+          sockets: null,
+          implicits: [],
+          explicits: ['+50 to Life'],
+          corrupted: false,
+        },
+      ],
+    });
+
+    vi.mocked(readPob2Build).mockReturnValueOnce(currentBuild).mockReturnValueOnce(referenceBuild);
+
+    const { mockServer, handlers } = createMockServer();
+    registerPobTools(mockServer);
+    const handler = handlers.get('poe2_pob_compare')!;
+
+    const result = await handler({ current: 'CurrentBuild', reference: 'ReferenceBuild' });
+
+    expect(result.isError).toBeUndefined();
+    expect(result.content[0]?.text).toContain('Item Differences');
+    expect(result.content[0]?.text).toContain('Upgrades needed');
+    expect(result.content[0]?.text).toContain('Helmet');
+  });
+});
+
+describe('formatBuildMarkdown', () => {
+  const stats = {
+    Life: 1566,
+    Mana: 447,
+    Armour: 4430,
+    PhysicalDamageReduction: 31,
+    FireResist: 75,
+    ColdResist: 75,
+    ColdResistOverCap: 28,
+    TotalEHP: 5540.5,
+    PhysicalMaximumHitTaken: 1926,
+    LifeLeechGainPerHit: 0,
+    Str: 172,
+    ReqStr: 146,
+    TotalDPS: 4589.7,
+    AverageDamage: 1193.2,
+    Speed: 1.923,
+    CritChance: 5.35,
+  };
+
+  it('shows calculated stats and the charges the DPS assumes', () => {
+    const text = formatBuildMarkdown(
+      createMockBuild({ stats, config: { useFrenzyCharges: true, usePowerCharges: false } }),
+      'test',
+    );
+
+    expect(text).toContain('**Pools:** 1,566 life, 447 mana');
+    expect(text).toContain('4,430 armour (31% physical reduction)');
+    expect(text).toContain('75% fire, 75% cold (+28 over cap)');
+    expect(text).toContain('**Largest hit survived:** 1,926 physical');
+    expect(text).toContain('0.0 life leeched per hit');
+    expect(text).toContain('172 strength (needs 146)');
+    expect(text).toContain('4,590 DPS, 1,193 average hit, 1.92 uses/s');
+    expect(text).toContain('assumes full frenzy charges');
+    expect(text).not.toContain('energy shield');
+  });
+
+  it('omits the stats section when PoB saved none', () => {
+    expect(formatBuildMarkdown(createMockBuild(), 'test')).not.toContain('### Stats');
+  });
+
+  it('lists named passives', () => {
+    const text = formatBuildMarkdown(
+      createMockBuild({
+        resolvedTree: {
+          ascendancy: [],
+          keystones: [{ name: "Giant's Blood", stats: ['A', 'B'], weaponSet: null }],
+          notables: [{ name: 'Blade Flurry', stats: ['C'], weaponSet: 2 }],
+          small: [{ stat: '12% increased Damage with Swords', count: 5 }],
+          jewelSockets: 1,
+          unknownNodes: 0,
+        },
+      }),
+      'test',
+    );
+
+    expect(text).toContain("- **Giant's Blood**: A; B");
+    expect(text).toContain('- **Blade Flurry** (weapon set 2 only): C');
+    expect(text).toContain('- 12% increased Damage with Swords (×5)');
+    expect(text).not.toContain('**Ascendancy**');
+  });
+
+  it('says so when passive names could not be loaded', () => {
+    const build = createMockBuild();
+    build.tree.allocatedNodes = [1, 2];
+    expect(formatBuildMarkdown(build, 'test')).toContain('Passive names are unavailable');
+  });
+});
