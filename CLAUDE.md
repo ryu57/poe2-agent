@@ -15,6 +15,7 @@ If that file is missing, copy `MY_BUILD.example.md` to `MY_BUILD.md` and fill it
 - `MY_BUILD.md`: this player's build, private.
 - `.claude/skills/<name>/SKILL.md`: step-by-step workflows, loaded when used.
   - `find-upgrade`: search for and compare gear.
+  - `craft-item`: decide whether to craft on an item, and with what.
   - `update-build`: refresh `MY_BUILD.md` from a pasted code or link.
 - `.claude/rules/mcp-server.md`: coding rules, loaded only for files in `mcp/`.
 - `mcp/`: the MCP server that provides the `poe2_*` tools.
@@ -40,6 +41,8 @@ made the answer better or faster.
 - Judge every change on **each main skill**, and check all of that skill's supports. They decide which
   stats count.
 - For anything the player might buy, use the `find-upgrade` skill.
+- Before advising currency on an item's modifiers, use the `craft-item` skill. Say when a step can remove
+  a good modifier.
 - Suggest passives for the next 3 points only, in order, with the cost of each. Offer refunds before
   asking for more levels.
 - If the player says they're dying, compare defence before damage.
