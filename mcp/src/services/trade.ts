@@ -4,9 +4,14 @@
  * This API needs no login but is not part of GGG's documented developer API, so it may
  * change without notice. Its per-IP limits are strict and exceeding them causes lockouts
  * of up to an hour, so every request goes through a limiter that follows the
- * X-Rate-Limit-* response headers. Read-only: this module only searches listings.
+ * X-Rate-Limit-* response headers. The limiter's state is saved to a file shared by every
+ * process on this machine, because the site counts all of them together.
+ * Read-only: this module only searches listings.
  */
 
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { USER_AGENT } from './http.js';
 import { getNinjaExchangeOverview } from './ninja.js';
 
@@ -28,6 +33,49 @@ interface LimitWindow {
   hits: number[];
 }
 
+/** One limiter's state as saved on disk. */
+interface SavedLimiter {
+  blockedUntil: number;
+  windows: Array<{ periodMs: number; hits: number[] }>;
+}
+
+/**
+ * File shared by every process that uses the trade API, or null when sharing is off.
+ * Location: `mcp/.cache/trade-limits.json` (gitignored), or `POE2_TRADE_LIMITS_FILE`.
+ */
+function limitsFile(): string | null {
+  const configured = process.env['POE2_TRADE_LIMITS_FILE'];
+  if (configured === 'off') return null;
+  return configured || fileURLToPath(new URL('../../.cache/trade-limits.json', import.meta.url));
+}
+
+function readLimits(file: string): Record<string, SavedLimiter> {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')) as Record<string, SavedLimiter>;
+  } catch {
+    return {}; // Missing or damaged: start empty
+  }
+}
+
+/** Combine two lists of request times, keeping each time as often as the longer list has it. */
+function mergeHits(a: number[], b: number[]): number[] {
+  const count = (list: number[]) => {
+    const map = new Map<number, number>();
+    for (const t of list) map.set(t, (map.get(t) ?? 0) + 1);
+    return map;
+  };
+  const ca = count(a);
+  const cb = count(b);
+  const merged: number[] = [];
+  for (const t of new Set([...a, ...b])) {
+    for (let i = 0; i < Math.max(ca.get(t) ?? 0, cb.get(t) ?? 0); i++) merged.push(t);
+  }
+  return merged.sort((x, y) => x - y);
+}
+
+/** Windows this long or longer keep one request spare, because their penalties are long. */
+const SPARE_FROM_MS = 60_000;
+
 /** Parse "5:10:60,15:60:300" into numeric triples. */
 function parseTriples(header: string | null): number[][] {
   if (!header) return [];
@@ -41,6 +89,7 @@ function parseTriples(header: string | null): number[][] {
  * Multi-window limiter that starts from known limits and then follows the server's headers,
  * including usage by other clients on the same IP (e.g. the trade site in a browser).
  * Short waits are slept through; long ones throw, so a tool call never hangs.
+ * With a name, its state is shared through a file with other processes on this machine.
  */
 export class TradeRateLimiter {
   private windows: LimitWindow[];
@@ -54,6 +103,7 @@ export class TradeRateLimiter {
   constructor(
     policy: string,
     private maxWaitMs = 15_000,
+    private name?: string,
   ) {
     this.windows = parseTriples(policy).map(([max, period]) => ({
       max: max!,
@@ -62,31 +112,83 @@ export class TradeRateLimiter {
     }));
   }
 
-  /** Milliseconds until another request is allowed. */
-  private delay(now: number): number {
+  /** Add requests and penalties that other processes saved. */
+  private load(): void {
+    const file = this.name ? limitsFile() : null;
+    if (!file) return;
+    const saved = readLimits(file)[this.name!];
+    if (!saved) return;
+    this.blockedUntil = Math.max(this.blockedUntil, saved.blockedUntil || 0);
+    for (const w of this.windows) {
+      const other = saved.windows?.find((s) => s.periodMs === w.periodMs);
+      if (other) w.hits = mergeHits(w.hits, other.hits);
+    }
+  }
+
+  /** Save this limiter's state for other processes. Failures only cost the sharing. */
+  private save(): void {
+    const file = this.name ? limitsFile() : null;
+    if (!file) return;
+    const now = Date.now();
+    const all = readLimits(file);
+    all[this.name!] = {
+      blockedUntil: this.blockedUntil,
+      windows: this.windows.map((w) => ({
+        periodMs: w.periodMs,
+        hits: w.hits.filter((t) => now - t < w.periodMs),
+      })),
+    };
+    // Write then rename, so another process never reads half a file
+    const temporary = `${file}.${process.pid}.tmp`;
+    try {
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(temporary, JSON.stringify(all));
+      renameSync(temporary, file);
+    } catch (err) {
+      console.error(
+        'Could not save trade limits:',
+        err instanceof Error ? err.message : String(err),
+      );
+    }
+  }
+
+  /** Milliseconds until another request is allowed, and which limit decides it. */
+  private delay(now: number): { wait: number; reason: string } {
     let wait = Math.max(0, this.blockedUntil - now);
+    let reason = wait > 0 ? 'a penalty from the trade site' : '';
     for (const w of this.windows) {
       w.hits = w.hits.filter((t) => now - t < w.periodMs);
-      if (w.hits.length >= w.max) {
-        const mustExpire = w.hits[w.hits.length - w.max]!;
-        wait = Math.max(wait, mustExpire + w.periodMs - now + 250);
+      const usable = w.periodMs >= SPARE_FROM_MS && w.max > 1 ? w.max - 1 : w.max;
+      if (w.hits.length >= usable) {
+        const mustExpire = w.hits[w.hits.length - usable]!;
+        const windowWait = mustExpire + w.periodMs - now + 250;
+        if (windowWait > wait) {
+          wait = windowWait;
+          reason = `${w.max} requests per ${w.periodMs / 1000} seconds`;
+        }
       }
     }
-    return wait;
+    return { wait, reason };
   }
 
   /** Reserve a request slot, waiting briefly if needed. Calls are served in order. */
   acquire(): Promise<void> {
     const run = this.queue.then(async () => {
-      const wait = this.delay(Date.now());
-      if (wait > this.maxWaitMs) {
-        throw new Error(
-          `Trade API rate limit reached. Try again in ${Math.ceil(wait / 1000)} seconds.`,
-        );
+      const deadline = Date.now() + this.maxWaitMs;
+      for (;;) {
+        this.load(); // Another process may have used a slot meanwhile
+        const { wait, reason } = this.delay(Date.now());
+        if (wait <= 0) break;
+        if (Date.now() + wait > deadline) {
+          throw new Error(
+            `Trade API rate limit reached. Try again in ${Math.ceil(wait / 1000)} seconds (${reason}).`,
+          );
+        }
+        await new Promise((r) => setTimeout(r, wait));
       }
-      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       const now = Date.now();
       for (const w of this.windows) w.hits.push(now);
+      this.save();
     });
     this.queue = run.catch(() => undefined);
     return run;
@@ -119,12 +221,21 @@ export class TradeRateLimiter {
       const retryAfter = Number(res.headers.get('retry-after')) || 60;
       this.blockedUntil = Math.max(this.blockedUntil, now + retryAfter * 1000);
     }
+    this.save();
   }
 }
 
 // Limits observed from the API on 2026-12-18; response headers override them.
-const searchLimiter = new TradeRateLimiter('5:10:60,15:60:300,30:300:1800,600:21600:3600');
-const fetchLimiter = new TradeRateLimiter('12:4:10,16:12:300,50:300:300,1000:21600:1800');
+const searchLimiter = new TradeRateLimiter(
+  '5:10:60,15:60:300,30:300:1800,600:21600:3600',
+  15_000,
+  'search',
+);
+const fetchLimiter = new TradeRateLimiter(
+  '12:4:10,16:12:300,50:300:300,1000:21600:1800',
+  15_000,
+  'fetch',
+);
 
 async function tradeRequest<T>(
   url: string,
@@ -145,7 +256,9 @@ async function tradeRequest<T>(
 
   if (res.status === 429) {
     const seconds = res.headers.get('retry-after') ?? '60';
-    throw new Error(`Trade API rate limit reached. Try again in ${seconds} seconds.`);
+    throw new Error(
+      `Trade API rate limit reached. Try again in ${seconds} seconds (a penalty from the trade site).`,
+    );
   }
   if (!res.ok) {
     const text = await res.text().catch(() => '');

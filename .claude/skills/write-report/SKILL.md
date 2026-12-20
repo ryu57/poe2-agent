@@ -42,6 +42,16 @@ If nothing is missing, say so in one line and start with the next section.
   look for if it's sold. Follow the link rules in the `find-upgrade` skill.
 - Check that swapping any one item for the next result still keeps every resistance capped.
 - Do the searches last, and confirm each item is still listed. Cheap ones can sell within the hour.
+- **Search budget: about 25 searches per report.** About 30 fit in 5 minutes, and going over costs a
+  lockout of 10 to 30 minutes.
+  1. One wide search per slot (`limit: 10`) to find candidates.
+  2. Choose the set in a script from those results.
+  3. Set each slot's link minimums from the stats the set needs, so any result in the link keeps the
+     resistances capped. Then run one link search per slot. That search also confirms the item is still listed.
+  - Never run the same slot twice because a minimum was guessed. Work it out from the first results.
+- Run many searches from one script, through one MCP server process, one call at a time. Searches
+  saved in the last 5 minutes are free. The server shares its count with other processes through
+  `mcp/.cache/trade-limits.json`, so it waits instead of tripping a lockout.
 
 ## Writing
 

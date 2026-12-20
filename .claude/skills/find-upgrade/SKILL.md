@@ -23,8 +23,10 @@ the current item in its **finished** state, not only as it is now.
 
 - Set `max_level` to the character's level and `max_price_chaos` to the budget. Check the divine rate
   first with `poe2_currency_check`.
-- The trade site allows about 30 searches per 5 minutes. Plan a few good ones: the ideal item, a cheaper
-  version, and the base or mod the player prefers.
+- The trade site allows about 30 searches per 5 minutes, counted across every process on this machine.
+  Going over costs a 10 to 30 minute lockout. Plan a few good ones: the ideal item, a cheaper version,
+  and the base or mod the player prefers. Use `limit: 10`, because more listings cost no extra search.
+- If a search says "Try again in N seconds", wait that long. Never retry sooner.
 - Check each listing's price yourself, because the site's budget filter lets some over-budget items
   through.
 - Check body armour and amulet prices before spending most of the budget on a weapon.

@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('./ninja.js', () => ({ getNinjaExchangeOverview: vi.fn() }));
@@ -38,11 +41,13 @@ const STATS: TradeStat[] = [
 beforeEach(() => {
   vi.clearAllMocks();
   clearTradeCaches();
+  vi.stubEnv('POE2_TRADE_LIMITS_FILE', 'off');
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe('normalizeStatText', () => {
@@ -325,5 +330,43 @@ describe('TradeRateLimiter', () => {
 
     await vi.advanceTimersByTimeAsync(121_000);
     await expect(limiter.acquire()).resolves.toBeUndefined();
+  });
+
+  it('keeps one request spare in long windows and says which limit applies', async () => {
+    const limiter = new TradeRateLimiter('3:300:1800');
+    await limiter.acquire();
+    await limiter.acquire();
+    await expect(limiter.acquire()).rejects.toThrow('(3 requests per 300 seconds)');
+  });
+
+  it('shares usage with other processes through a file', async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'trade-limits-'));
+    vi.stubEnv('POE2_TRADE_LIMITS_FILE', path.join(dir, 'limits.json'));
+    try {
+      const first = new TradeRateLimiter('3:300:1800', 15_000, 'search');
+      await first.acquire();
+      await first.acquire();
+      // A second process starts with no memory of those requests
+      const second = new TradeRateLimiter('3:300:1800', 15_000, 'search');
+      await expect(second.acquire()).rejects.toThrow('rate limit');
+      // Other names keep their own count
+      const other = new TradeRateLimiter('3:300:1800', 15_000, 'fetch');
+      await expect(other.acquire()).resolves.toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('shares penalties through the file', async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'trade-limits-'));
+    vi.stubEnv('POE2_TRADE_LIMITS_FILE', path.join(dir, 'limits.json'));
+    try {
+      const first = new TradeRateLimiter('5:10:60', 15_000, 'search');
+      first.update(response({ 'retry-after': '600' }, 429));
+      const second = new TradeRateLimiter('5:10:60', 15_000, 'search');
+      await expect(second.acquire()).rejects.toThrow('Try again in 600 seconds');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

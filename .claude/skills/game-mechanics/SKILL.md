@@ -40,6 +40,8 @@ entry. Tell the player in one line. Facts about one player's build go in the bui
 
 ### Forge of the Molten One cast from another set
 
+- Skill levels from the thrown weapon: players report that totems keep a weapon's +levels after swapping, so the
+  sphere probably does too. Whether the flares do is untested. If they do, +3 is about 21% more. [unproven]
 - Only the main-hand weapon is thrown. [tested]
 - The sphere (duration, area, cooldown) keeps the values of the set it was cast from. [wiki, general rule]
 - The flare deals the **thrown weapon's** damage, all converted to fire. So that weapon's own physical
@@ -77,3 +79,29 @@ entry. Tell the player in one line. Facts about one player's build go in the bui
 - Only the strongest leech works at a time, for 1 second each, and it stops at full life. So one big hit
   leeches better than many small ones. [wiki]
 - Leech counts the damage type after conversion. [wiki]
+
+## Defence keywords
+
+- **Iron Reflexes** turns flat evasion into armour, so "increased Evasion" does nothing, including the
+  "Evasion while Surrounded" passives. Only flat evasion and increased armour count.
+- **Surrounded** means at least 5 enemies within 3 metres. "Increased Surrounded Area of Effect" widens that circle.
+- Sources: https://www.poe2wiki.net/wiki/Iron_Reflexes, https://www.poe2wiki.net/wiki/Surrounded
+
+## Atlas content
+
+- The 1.0 atlas tree has 75 passives and can be filled completely. Points can't be refunded, but choice
+  passives can be switched freely. Older guides and the wiki's node list still show removed passives.
+- **Strongboxes** take currency like an item, before opening: up to 3 prefixes and 3 suffixes. Suffixes are the
+  rewards, and prefixes are mostly danger. Gear rarity doesn't affect the contents. A Vaal Orb corrupts everything
+  inside.
+- **Essence monsters** can be corrupted with a Vaal Orb while still frozen. It can add, reroll or upgrade essences,
+  do nothing, or free the monster at once.
+- **Shrines** also buff the monsters around them. Kill those first, then click. The buff lasts about 45 seconds.
+- **Delirium** meter: the main bar is how much of the map the fog covers, the bottom marker is the player's depth, the
+  top markers are special mirrors, and the far right is the map boss. Fog flows towards the boss. Leaving it for more
+  than 5 seconds ends the encounter. Deeper fog means harder monsters and better drops.
+- **Ritual**: monsters killed inside the circle come back when the altar starts, and give tribute when killed again.
+  Monsters dragged into the circle count. Finish every altar before spending. Deferring an item costs 15% of its price
+  and it returns 10% cheaper. Leftover tribute goes towards An Audience with the King.
+- Sources: https://www.poe2wiki.net/wiki/Strongbox, https://www.poe2wiki.net/wiki/Delirium, https://www.poe2wiki.net/wiki/Ritual, https://www.poe2wiki.net/wiki/Essence_(encounter),
+  https://www.poe2wiki.net/wiki/Shrine, https://poe2db.tw/us/Atlas_passive_skill

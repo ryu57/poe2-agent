@@ -65,6 +65,27 @@ of attacks is empowered.
   high-armour elemental builds. Costs 10 Spirit.
 - **Evidence**: Shock and Awe 7 of 7, War Banner 5 of 7, Subjugation on 4 of those 5.
 
+## Buried Blades near you
+
+- Rain of Steel drops 15 blades for 8 seconds, and its limit is also 15. The 4 extra blades from 20% quality are
+  wasted until the limit is at least 19. The blades hit on landing, and hits from chaining
+  lightning, such as Charged Slash, charge them so they zap nearby enemies too.
+- Galvanising Blades II gives 20% more melee damage with 5 blades within 2 metres.
+- Blade Eruption (support, for melee attacks you use yourself) has a 5% chance on hit to create a blade, at most
+  one every 0.15 seconds, with a base limit of 10. Good on packs, slow on a single target. Whether it shares
+  Rain of Steel's limit is untested.
+- **Clusters**: Bladekeeper (2% Rage effect per blade, best with high maximum Rage), Throne of Blades (35%
+  damage with 5 blades), Blade Capacitor (35% lightning damage with 5 blades). The small passives on the way
+  to the first two need a blade near you.
+- **Limit passives**: two small ones (+1 each) lead to Blademaster (+3), which connects to Throne of Blades. Going
+  through them costs 1 point more than the direct route to Throne, and skips two 12% damage passives.
+- **Gear**: only swords roll these, and only as desecrated modifiers, so one per sword. Two-handed: 86 to 99%
+  damage with 5 blades near you (prefix), or 2 to 4 blade limit (suffix). The damage one is usually better.
+  Jewels can't roll either.
+- **Needs**: steady Glory, and fighting inside your own Presence, where the blades are.
+- **Bad fit**: mapping at speed, where you leave the blades behind.
+- **Evidence**: gem and passive data, December 2026. Not seen in the ladder sample.
+
 ## Ready Stance payoff
 
 - Gladiator's Prowess sets up Ready Stance, then a skill such as Charged Slash uses its stronger

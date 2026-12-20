@@ -49,6 +49,11 @@ Transmutation (1 modifier), Augmentation (2), then a Regal Orb or a Lesser, norm
 - **Whittling**: the Chaos Orb removes the lowest-level modifier. **Greater Exaltation**: adds two.
 - **Abyssal Echoes**: reroll the three desecrated choices once. **Light**: removes only the desecrated one.
 
+**Safe +3 Attack Skills on a two-handed weapon:** Omen of Dextral Crystallisation, then a Perfect Essence of Battle.
+The omen makes the essence remove a suffix only, so the damage prefixes are safe. Needs suffixes you can lose.
+**Ask for the item text first:** it fails if the item already has a crafted modifier, and trade listings don't
+show that. Crafted modifiers are a lighter blue in game. The rune Astrid's Creativity allows one more.
+
 ## Quality and sockets
 
 Armourer's Scrap (armour), Blacksmith's Whetstone (weapon), Gemcutter's Prism (skill gem), Artificer's Orb

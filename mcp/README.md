@@ -464,7 +464,11 @@ mcp/
 | Local `Client.txt` / `LatestClient.txt`                                                              | None | N/A (local file)         | Real-time        |
 | Local PoB2 Builds directory                                                                          | None | N/A (local file)         | Real-time        |
 
-Built-in rate limiters ensure all API limits are respected automatically.
+Built-in rate limiters ensure all API limits are respected automatically. The trade site counts every
+request from your IP, so the trade limiter saves its state to `mcp/.cache/trade-limits.json`. Every server
+process and script on the machine shares it. It also keeps one request spare in the 1-minute and
+5-minute windows, whose penalties last 5 to 30 minutes. Set `POE2_TRADE_LIMITS_FILE` to another path, or to
+`off` to stop sharing.
 
 The trade site API is public but not part of GGG's documented developer API, so it may change without notice. `poe2_trade_search` only searches; buying happens on the trade site.
 

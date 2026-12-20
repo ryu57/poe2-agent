@@ -62,7 +62,7 @@ for (const id of taken) {
   points[node.ascendancy ? "ascendancy" : "passives"] += 1;
 }
 console.log(
-  `\n### Points\n- ${points.passives} passives at level ${level}, ${points.ascendancy} of 8 ascendancy`,
+  `\n### Points\n- ${points.passives} passives at level ${level}, ${points.ascendancy} ascendancy (8 points at most; some are free choices)`,
 );
 
 console.log(`\n### ${ascendancy} (* taken)`);
