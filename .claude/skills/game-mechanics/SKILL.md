@@ -23,7 +23,7 @@ Each entry ends with how it's known:
 
 Add one when a mechanic was surprising, took several lookups, or the player corrected it. Skip what a
 tooltip already says. One or two lines, with a source. A test in game beats the wiki; replace the old
-entry. Tell the player in one line. Facts about one player's build go in `MY_BUILD.md`.
+entry. Tell the player in one line. Facts about one player's build go in the build file.
 
 ## Weapon sets
 

@@ -10,7 +10,7 @@ Request: $ARGUMENTS
 
 ## How to use this
 
-1. Read `MY_BUILD.md`, then pick the ideas below that fit its skills, supports and preferences.
+1. Read the build file, then pick the ideas below that fit its skills, supports and preferences.
 2. Check the numbers with `poe2_gem_data` at the gem's real level, and clusters with
    `poe2_passive_planner`. This file says what to look at, not what it's worth.
 3. Count the full cost: a skill slot, Spirit, passives, an extra button, time spent not attacking.

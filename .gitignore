@@ -15,5 +15,7 @@
 # My temporary files
 TODO.md
 
-# Private build notes. Copy MY_BUILD.example.md to create it.
-/MY_BUILD.md
+# Private build notes and reports. Copy builds/example.md to start one.
+/builds/*
+!/builds/example.md
+/reports

@@ -3,22 +3,28 @@
 This repo is a Path of Exile 2 helper: an MCP server (`poe2_*` tools) plus the instructions for using
 it to analyse a build, price items and find upgrades.
 
-The player's build is in `MY_BUILD.md`, which is private and gitignored:
+Builds are in `builds/`, one private, gitignored file per character. The player's main character:
 
-@MY_BUILD.md
+@builds/my-build.md
 
-If that file is missing, copy `MY_BUILD.example.md` to `MY_BUILD.md` and fill it in with the player.
+If that file is missing, copy `builds/example.md` to it and fill it in with the player.
+
+**The build file** means `builds/my-build.md`, unless the question is about another character, such as a
+friend's. Then read that character's file and ignore the main character's stats, budget and preferences.
 
 ## Repo layout
 
 - `CLAUDE.md`: facts and habits needed in every session. Keep it general.
-- `MY_BUILD.md`: this player's build, private.
+- `builds/`: one file per character, private. `builds/xml/` keeps the Path of Building export of each.
+- `reports/`: reports made for the player or a friend, private.
 - `.claude/skills/<name>/SKILL.md`: step-by-step workflows, loaded when used.
   - `find-upgrade`: search for and compare gear.
   - `craft-item`: decide whether to craft on an item, and with what.
   - `build-ideas`: known combinations and popular passive clusters. Grows over time.
   - `game-mechanics`: mechanics that are easy to get wrong. Grows over time.
-  - `update-build`: refresh `MY_BUILD.md` from a pasted code or link.
+  - `assess-build`: review a whole character.
+  - `write-report`: turn a review into an HTML report to send, with prices and links.
+  - `update-build`: refresh the build file from a pasted code or link.
 - `.claude/rules/mcp-server.md`: coding rules, loaded only for files in `mcp/`.
 - `mcp/`: the MCP server that provides the `poe2_*` tools.
 
@@ -33,7 +39,7 @@ made the answer better or faster.
   agree.
 - **Add to `build-ideas` and `game-mechanics` without asking** when a new combination or a surprising
   mechanic comes up. Give the source and say in one line what was added.
-- **Update `MY_BUILD.md` without asking** when the player states a fact about their build or a fresh
+- **Update the build file without asking** when the player states a fact about a build or a fresh
   import shows one: new gear, gems, supports, passives, preferences. Say in one line what changed.
 - Replace outdated lines instead of adding contradicting ones. Keep both files short.
 - Never put account names, character names, gear or budgets in this file, a skill or a
@@ -41,7 +47,7 @@ made the answer better or faster.
 
 ## Before recommending anything
 
-- Read `MY_BUILD.md` and check its date. If it may be out of date, use the `update-build` skill.
+- Read the build file and check its date. If it may be out of date, use the `update-build` skill.
 - Judge every change on **each main skill**, and check all of that skill's supports. They decide which
   stats count.
 - For anything the player might buy, use the `find-upgrade` skill.

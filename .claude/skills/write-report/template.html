@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ascendancy}} build review</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f4ef;--card:#fff;--ink:#24211c;--mute:#6a6459;--line:#ddd7ca;--acc:#8a3b12;--good:#2c6b3f}
+@media(prefers-color-scheme:dark){:root{--bg:#191714;--card:#23201c;--ink:#ece6da;--mute:#a89f90;--line:#3a352e;--acc:#f0a06a;--good:#86cf9c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:860px;margin:0 auto;padding:32px 18px 64px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.35rem;margin:44px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:22px 0 6px}
+a{color:var(--acc)}
+p{margin:8px 0}
+li{margin:5px 0}
+.mute,.small{color:var(--mute)}
+.small{font-size:.9rem}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 18px;margin:16px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:14px;margin:16px 0}
+.item{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.item header{display:flex;justify-content:space-between;gap:8px;font-size:.9rem}
+.item h3{margin:6px 0}
+.item ul{margin:6px 0;padding-left:18px;font-size:.93rem}
+.item li{margin:2px 0}
+.slot{color:var(--mute)}
+.price{color:var(--good);font-weight:600}
+</style>
+</head>
+<body><main>
+<h1>{{ascendancy}} build review</h1>
+<p class="mute">Level {{level}} {{weapon}} {{ascendancy}}. {{league}}, prices from {{date}} (1 divine was about {{rate}} chaos).</p>
+
+<div class="box"><b>The short version</b>
+<p>{{What's good, then what's wrong, in one or two sentences.}}</p>
+<ol>
+<li><b>Free:</b> collect {{number}} bonuses you seem to have missed.</li>
+<li><b>About {{cost}} chaos:</b> {{change and gain}}</li>
+</ol></div>
+
+<h2>1. Collect these first</h2>
+<p>Your export marks these permanent bonuses as not collected. Check in game first, because exports can be wrong. <b>The rest of this report assumes you have them.</b></p>
+<div class="scroll"><table>
+<tr><th>Where</th><th>Bonus</th><th>Why it matters</th></tr>
+<tr><td>{{Act, area: kill}} <a href="https://www.poe2wiki.net/wiki/{{page}}">{{boss}}</a></td><td>{{bonus}}</td><td>{{effect on this build}}</td></tr>
+</table></div>
+<p class="small"><a href="https://www.poe2wiki.net/wiki/List_of_quest_rewards">Full list of quest rewards</a></p>
+<h3>{{Unspent points, if any}}</h3>
+<p>{{What to take and why}}</p>
+
+<h2>2. Other free fixes</h2>
+<h3>{{Problem}}</h3>
+<p>{{Fix}}</p>
+
+<h2>3. Skills and supports</h2>
+<p>{{How the skills work together. Say if this is assumed.}}</p>
+<div class="scroll"><table>
+<tr><th>Skill</th><th>Change</th><th>Gain</th></tr>
+<tr><td>{{skill}}</td><td>{{old}} → {{new}}</td><td>{{gain and cost}}</td></tr>
+</table></div>
+
+<h2>4. Passives</h2>
+<p><b>Your next 3 points, in order:</b></p>
+<ol><li><b>{{passive}}</b> ({{cost}}): {{stats}}</li></ol>
+<p><b>Refunds:</b> {{what to take back, and where to spend it}}</p>
+
+<h2>5. Gear to buy: about {{total}} chaos for all {{number}}</h2>
+<p><b>Buy these as a set.</b> {{Why}}. The totals assume you've collected the bonuses in section 1.</p>
+<div class="scroll"><table>
+<tr><th></th><th>Now</th><th>With the set</th></tr>
+<tr><td>Life</td><td>{{now}}</td><td>{{after}} ({{without}} without the missed bonuses)</td></tr>
+<tr><td>Fire</td><td>{{now}}</td><td>{{after}}</td></tr>
+<tr><td>Cold</td><td>{{now}}</td><td>{{after}}</td></tr>
+<tr><td>Lightning</td><td>{{now}}</td><td>{{after}}</td></tr>
+<tr><td>Chaos</td><td>{{now}}</td><td>{{after}}</td></tr>
+</table></div>
+<div class="grid">
+<article class="item"><header><span class="slot">{{slot}}</span><span class="price">{{price}}</span></header>
+<h3><a href="{{trade link}}">{{name}}, {{base}}</a></h3>
+<ul><li>{{important mod}}</li></ul>
+<p class="small">Replaces {{old item}}. {{Position in the link}}</p>
+<p class="small"><b>If it's sold, look for:</b> {{minimum stats}}. Anything in the same link fits.</p></article>
+</div>
+<p class="small">Each link opens a search sorted by price, not a single item. If the one named here is gone, take the next result. If you swap several, add up the resistances first.</p>
+
+<h2>6. Later upgrades</h2>
+<div class="scroll"><table>
+<tr><th>Upgrade</th><th>Price</th><th>Worth it?</th></tr>
+<tr><td><a href="{{trade link}}">{{item}}</a></td><td>{{price}}</td><td>{{gain, compared with cheaper options}}</td></tr>
+</table></div>
+<p><b>Don't buy</b> {{trap items for this build, and why}}</p>
+
+<h2>7. Keep these</h2>
+<ul><li><b>{{slot, name}}:</b> {{why}}</li></ul>
+
+<h2>What I couldn't check</h2>
+<ul><li>{{budget, playstyle, estimates, missing data}}</li></ul>
+</main></body></html>

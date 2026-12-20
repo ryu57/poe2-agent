@@ -10,7 +10,7 @@ Request: $ARGUMENTS
 
 ## 1. Check the build
 
-Read `MY_BUILD.md`. If its date is old or the player mentions new gear, gems or levels, run the
+Read the build file. If its date is old or the player mentions new gear, gems or levels, run the
 `update-build` skill first. Note the main skills, every support on them, the stat limits and the
 player's preferences.
 
@@ -28,6 +28,8 @@ the current item in its **finished** state, not only as it is now.
 - Check each listing's price yourself, because the site's budget filter lets some over-budget items
   through.
 - Check body armour and amulet prices before spending most of the budget on a weapon.
+- The cheapest high-damage crossbows are Trarthan Cannons. They **can't load or fire bolts**, only
+  grenades. Search by `base_type` for any other crossbow build.
 - If a search finds nothing, check the wording with `poe2_trade_stats` before saying the item doesn't
   exist. "Allocates X" on amulets is an enchant: `enchant.stat_2954116742|<passive id>`.
 - "to Level of all Attack Skills" and "to Level of all Melee Skills" are different mods.
@@ -35,7 +37,7 @@ the current item in its **finished** state, not only as it is now.
 ## 4. Check it can be equipped
 
 Level, Strength, Dexterity and Intelligence, including stats lost from the item being replaced. Then
-resistance caps, Spirit and any minimums listed in `MY_BUILD.md`.
+resistance caps, Spirit and any minimums listed in the build file.
 
 ## 5. Compare on every main skill
 
@@ -62,8 +64,11 @@ Damage:
 
 - Start with what to buy, then a short table: item, price and gain for each main skill.
 - Say when the cheap fix wins, or when saving is better.
-- Give the item's name and price, because links open the search and not one item. Copy the URL exactly.
+- Give each item its own link. Links open a search and not one item, so search again with minimums just
+  below the item's important mods, until it's the first or second result. Set the minimums so the next
+  results also fit the build, because cheap items often sell within the hour. Copy the URL exactly, and
+  give the item's name, price and those minimums.
 - Listings sell quickly, so give the stats to look for as a fallback.
 - Hand-made numbers are estimates. Say so, and say what they leave out.
 
-When the player decides or buys something, update `MY_BUILD.md`.
+When the player decides or buys something, update the build file.

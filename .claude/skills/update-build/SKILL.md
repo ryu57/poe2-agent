@@ -1,6 +1,6 @@
 ---
 name: update-build
-description: Refresh MY_BUILD.md from the player's current Path of Exile 2 build. Use when the player pastes a Path of Building code or build link, says they changed gear, gems or passives, or when MY_BUILD.md looks out of date.
+description: Refresh a saved build file from a character's current Path of Exile 2 build. Use when the player pastes a Path of Building code or build link, says they changed gear, gems or passives, or when the build file looks out of date.
 argument-hint: "[Path of Building code or link]"
 ---
 
@@ -13,18 +13,20 @@ argument-hint: "[Path of Building code or link]"
   conversation and decodes it.
 
   ```bash
-  node .claude/skills/update-build/scripts/decode-pasted.mjs
+  node .claude/skills/update-build/scripts/decode-pasted.mjs --xml builds/xml/<name>.xml
   ```
 
+  `--xml` also saves the build there, which the `assess-build` script needs.
+
 - **A pobb.in or poe.ninja link**: use `poe2_pob_decode`.
-- **Nothing given**: use `poe2_character` with the names in `MY_BUILD.md`. Its copy is cached and can be
+- **Nothing given**: use `poe2_character` with the names in the build file. Its copy is cached and can be
   hours old even after the player presses update. Check the age it reports; polling doesn't refresh it.
   If it's old, ask for a pasted code.
 
-Check the class, level and gear look like this player's. They sometimes paste a friend's build: never
-write that to `MY_BUILD.md`.
+Check the class, level and gear match the character you're about to update. A friend's build goes in its
+own file, `builds/<name>.md`, never in `builds/my-build.md`.
 
-## 2. Compare with `MY_BUILD.md`
+## 2. Compare with the build file
 
 Look for changes in level, gems, gem levels, **supports**, gear, quality, sockets, passives, attributes,
 resistances and Spirit.
@@ -35,7 +37,7 @@ resistances and Spirit.
 - Remove finished items from the to-do list.
 - Keep what only the player can tell you: how they use skills, what weapon sets are for, preferences and
   budget. A build export doesn't show these.
-- If `MY_BUILD.md` is missing, copy `MY_BUILD.example.md` and ask about those parts.
+- If the file is missing, copy `builds/example.md` and ask about those parts.
 
 ## 4. Report
 

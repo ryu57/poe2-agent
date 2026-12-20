@@ -1,6 +1,7 @@
 # My build
 
-Copy this file to `MY_BUILD.md`, which is gitignored, and fill it in.
+Copy this file to `builds/my-build.md` for your main character, or `builds/<name>.md` for another one.
+Everything in this folder except this file is gitignored.
 
 Last updated: YYYY-MM-DD, level NN
 

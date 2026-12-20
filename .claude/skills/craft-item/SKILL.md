@@ -13,7 +13,7 @@ modifiers the same way.
 
 ## 1. Read the item
 
-- Read `MY_BUILD.md` for the main skills, limits and budget.
+- Read the build file for the main skills, limits and budget.
 - Note the base type, **item level**, and whether it's corrupted, mirrored or sanctified (most crafting
   stops there). Note any desecrated, crafted or fractured modifier.
 - Count prefixes and suffixes. A rare item holds 3 of each; a rare jewel holds 2 of each. One modifier
@@ -57,4 +57,4 @@ Do one step, then have the player report the result before planning the next.
 - Start with keep crafting, stop, or buy instead.
 - Give a short table: step, price, what could happen, and whether it can damage the item.
 - Name the modifiers to pick, in order, and say **when to stop**.
-- Update `MY_BUILD.md` with the result.
+- Update the build file with the result.

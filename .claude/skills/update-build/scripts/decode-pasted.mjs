@@ -1,9 +1,17 @@
 // Decodes the last Path of Building code the player pasted into Claude Code.
-// Usage: node decode-pasted.mjs [transcript.jsonl]
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+// Usage: node decode-pasted.mjs [--xml output.xml] [transcript.jsonl]
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const dist = join(root, "mcp", "dist");
@@ -58,7 +66,11 @@ function lastBuild(file) {
   return null;
 }
 
-const files = process.argv[2] ? [process.argv[2]] : findTranscripts();
+const { values, positionals } = parseArgs({
+  options: { xml: { type: "string" } },
+  allowPositionals: true,
+});
+const files = positionals.length > 0 ? positionals : findTranscripts();
 
 let xml = null;
 for (const file of files) {
@@ -71,6 +83,11 @@ if (!xml) {
     `No pasted Path of Building code found in ${files.length} transcript(s).`,
   );
   process.exit(1);
+}
+
+if (values.xml) {
+  mkdirSync(dirname(resolve(values.xml)), { recursive: true });
+  writeFileSync(values.xml, xml);
 }
 
 const build = await withResolvedPassives(parsePobXml(xml, "code"));
