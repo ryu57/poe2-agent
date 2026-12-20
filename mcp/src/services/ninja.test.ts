@@ -6,9 +6,11 @@ import {
   pickCurrentLeague,
   detectCurrentLeague,
 } from './ninja.js';
+import { clearPriceMemory } from './prices.js';
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  clearPriceMemory();
 });
 
 describe('getNinjaExchangeOverview', () => {

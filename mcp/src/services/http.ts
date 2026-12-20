@@ -8,12 +8,19 @@ class RateLimiter {
     private windowMs: number,
   ) {}
 
-  async wait(): Promise<void> {
+  /**
+   * Wait for a free request slot.
+   * @param maxWaitMs - Throw instead of waiting longer than this
+   */
+  async wait(maxWaitMs = Infinity): Promise<void> {
     const now = Date.now();
     this.timestamps = this.timestamps.filter((t) => now - t < this.windowMs);
     if (this.timestamps.length >= this.maxRequests) {
       const oldest = this.timestamps[0]!;
       const delay = this.windowMs - (now - oldest) + 50;
+      if (delay > maxWaitMs) {
+        throw new Error(`Request limit reached, try again in ${Math.ceil(delay / 1000)} seconds`);
+      }
       await new Promise((r) => setTimeout(r, delay));
     }
     this.timestamps.push(Date.now());
@@ -21,8 +28,8 @@ class RateLimiter {
 }
 
 /** Generic JSON fetch with error handling. */
-async function fetchJson<T>(url: string, limiter?: RateLimiter): Promise<T> {
-  if (limiter) await limiter.wait();
+async function fetchJson<T>(url: string, limiter?: RateLimiter, maxWaitMs?: number): Promise<T> {
+  if (limiter) await limiter.wait(maxWaitMs);
   const res = await fetch(url, {
     headers: {
       'User-Agent': USER_AGENT,

@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { getNinjaExchangeOverview, displayNinjaName } from '../services/api.js';
-import { DEFAULT_LEAGUE, LeagueSchema } from '../constants.js';
+import { getNinjaExchangeOverview, displayNinjaName, describePriceAge } from '../services/api.js';
+import { DEFAULT_LEAGUE, LeagueSchema, RefreshSchema } from '../constants.js';
 
 export function registerCurrencyTools(server: McpServer): void {
   // ── poe2_currency_prices ──────────────────────────────────────────
@@ -12,10 +12,11 @@ export function registerCurrencyTools(server: McpServer): void {
       description: `Get current currency exchange rates for Path of Exile 2 from poe.ninja.
 
 Returns prices of all currencies with chaos-equivalent values computed from exchange rates.
-Data refreshes approximately every hour on poe.ninja.
+Prices are saved for a day; the result says how old they are.
 
 Args:
   - league (string): League name (default: "${DEFAULT_LEAGUE}")
+  - refresh (boolean): Download new prices instead of using saved ones (default: false)
 
 Returns: List of currencies with their exchange values and trade volumes.
 
@@ -24,6 +25,7 @@ Examples:
   - "Currency prices in Standard" → call with league="Standard"`,
       inputSchema: {
         league: LeagueSchema,
+        refresh: RefreshSchema,
       },
       annotations: {
         readOnlyHint: true,
@@ -32,9 +34,9 @@ Examples:
         openWorldHint: true,
       },
     },
-    async ({ league }) => {
+    async ({ league, refresh }) => {
       try {
-        const data = await getNinjaExchangeOverview(league, 'Currency');
+        const data = await getNinjaExchangeOverview(league, 'Currency', { refresh });
 
         // Build lookup: id → human-readable name from core reference items
         const coreNames = new Map<string, string>();
@@ -44,7 +46,8 @@ Examples:
 
         const chaosRate = data.core.rates[data.core.secondary] ?? 1;
 
-        const lines: string[] = [`## Currency Prices — ${league}`, ''];
+        const age = describePriceAge(data.fetchedAt);
+        const lines: string[] = [`## Currency Prices — ${league}`, ...(age ? [age] : []), ''];
 
         // Sort by chaos value descending
         const sorted = [...data.lines].sort((a, b) => {
@@ -90,6 +93,7 @@ Searches by partial name match (case-insensitive) against currency ids and refer
 Args:
   - name (string): Currency name or partial name, e.g. "exalted", "divine", "regal"
   - league (string): League name (default: "${DEFAULT_LEAGUE}")
+  - refresh (boolean): Download new prices instead of using saved ones (default: false)
 
 Returns: Matched currency with its chaos-equivalent value and trade volume.
 
@@ -99,6 +103,7 @@ Examples:
       inputSchema: {
         name: z.string().min(2).describe('Currency name or partial match'),
         league: LeagueSchema,
+        refresh: RefreshSchema,
       },
       annotations: {
         readOnlyHint: true,
@@ -107,9 +112,9 @@ Examples:
         openWorldHint: true,
       },
     },
-    async ({ name, league }) => {
+    async ({ name, league, refresh }) => {
       try {
-        const data = await getNinjaExchangeOverview(league, 'Currency');
+        const data = await getNinjaExchangeOverview(league, 'Currency', { refresh });
         const query = name.toLowerCase();
 
         // Build lookup: id → human-readable name from core reference items
@@ -155,7 +160,8 @@ Examples:
           };
         }
 
-        const lines: string[] = [`## Currency: "${name}" — ${league}`, ''];
+        const age = describePriceAge(data.fetchedAt);
+        const lines: string[] = [`## Currency: "${name}" — ${league}`, ...(age ? [age] : []), ''];
         for (const match of matches) {
           lines.push(`**${match.name}** (${match.id})`);
           lines.push(`- Chaos equivalent: ${match.chaosValue.toFixed(2)}`);

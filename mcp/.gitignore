@@ -9,6 +9,9 @@
 # TypeScript build info.
 /tsconfig.tsbuildinfo
 
+# Saved prices
+/.cache
+
 # Node modules
 /node_modules
 

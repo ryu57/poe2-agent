@@ -5,6 +5,7 @@
 
 export { fetchJson } from './http.js';
 export * from './ninja.js';
+export * from './prices.js';
 export * from './poe2db.js';
 export * from './uniques.js';
 export * from './wiki.js';

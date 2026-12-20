@@ -66,6 +66,7 @@ import {
   type SupportedLanguage,
 } from '../services/strings.js';
 import { resolveEnglishBaseType, type Poe2dbLang } from '../services/api.js';
+import { describePriceAge } from '../services/prices.js';
 import { lookupUniquePrice } from '../services/uniques.js';
 import {
   lookupBaseItem,
@@ -244,7 +245,7 @@ interface ItemEnrichment {
   suffixCount: number;
   maxPrefixes: number;
   maxSuffixes: number;
-  uniquePrice: { chaos: number; volume: number } | null;
+  uniquePrice: { chaos: number; volume: number; fetchedAt?: number } | null;
   /** English base type name (set when detected language is not English). */
   englishBaseType: string | null;
 }
@@ -532,6 +533,8 @@ function formatEnrichmentSection(enrichment: ItemEnrichment, item: ParsedItem): 
         `**Price:** ${displayName} — ` +
           `${enrichment.uniquePrice.chaos.toFixed(1)} chaos (vol: ${enrichment.uniquePrice.volume})`,
       );
+      const age = describePriceAge(enrichment.uniquePrice.fetchedAt);
+      if (age) lines.push(age);
       hasContent = true;
     }
   }

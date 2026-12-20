@@ -123,6 +123,10 @@ Override the default league used by all price/economy tools via `--league`:
 
 When not specified, the server detects the current softcore trade challenge league from poe.ninja at startup (falling back to `FALLBACK_LEAGUE` in `src/constants.ts` if detection fails). The AI agent can still pass any league name per-request — this only changes the fallback.
 
+#### Saved Prices
+
+Prices from poe.ninja are saved in `mcp/.cache/prices` and reused for a day, also between sessions. Tool results say how old they are, and `refresh: true` downloads new ones. If poe.ninja can't be reached, the last saved prices are used. Set the `POE2_PRICE_CACHE_DIR` environment variable to use another folder, or to `off` to keep prices in memory only.
+
 ### Claude Code
 
 ```bash
@@ -415,7 +419,8 @@ mcp/
 │   │   ├── api.ts                  # Barrel re-export for all service modules
 │   │   ├── http.ts                 # HTTP client, RateLimiter, User-Agent
 │   │   ├── ninja.ts                # poe.ninja exchange & build APIs, current-league detection
-│   │   ├── uniques.ts              # poe.ninja unique item pricing (cached)
+│   │   ├── prices.ts               # Saved poe.ninja prices (memory and disk)
+│   │   ├── uniques.ts              # poe.ninja unique item pricing
 │   │   ├── character.ts            # Character lookup via poe.ninja PoB export
 │   │   ├── trade.ts                # Official trade site search, stat lookup, rate limiting
 │   │   ├── poe2db.ts               # poe2db.tw HTML parsing & translation cache

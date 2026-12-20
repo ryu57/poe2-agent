@@ -39,6 +39,12 @@ export function setDefaultLeague(league: string): void {
   DEFAULT_LEAGUE = league;
 }
 
+/** Shared Zod schema for skipping saved prices, used by all price tools. */
+export const RefreshSchema = z
+  .boolean()
+  .default(false)
+  .describe('Download new prices instead of using the saved copy, which can be up to a day old.');
+
 /** Shared Zod schema for the league parameter used by all tools. */
 export const LeagueSchema = z
   .string()

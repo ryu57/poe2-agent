@@ -1,4 +1,5 @@
 import { RateLimiter, fetchJson } from './http.js';
+import { type PriceOptions, fetchPrices } from './prices.js';
 
 /** Title-case a poe.ninja slug id for display (e.g. "alch" → "Alch"). */
 export function displayNinjaName(id: string, coreNames: Map<string, string>): string {
@@ -37,6 +38,8 @@ interface NinjaExchangeLine {
 export interface NinjaExchangeResponse {
   core: NinjaExchangeCore;
   lines: NinjaExchangeLine[];
+  /** When these prices were downloaded (added by this server). */
+  fetchedAt?: number;
 }
 
 // ─── poe.ninja Build Index API ────────────────────────────────────────
@@ -68,13 +71,16 @@ const NINJA_POE2_BASE = 'https://poe.ninja/poe2/api/economy';
  * Fetch PoE2 exchange overview from poe.ninja.
  * @param league — Full league display name, e.g. "Fate of the Vaal"
  * @param type — Exchange category, e.g. "Currency", "Fragments", "Essences"
+ * @param options — Set `refresh` to skip saved prices
  */
 export async function getNinjaExchangeOverview(
   league: string,
   type: string,
+  options?: PriceOptions,
 ): Promise<NinjaExchangeResponse> {
   const url = `${NINJA_POE2_BASE}/exchange/current/overview?league=${encodeURIComponent(league)}&type=${encodeURIComponent(type)}`;
-  return fetchJson<NinjaExchangeResponse>(url, ninjaLimiter);
+  const { data, fetchedAt } = await fetchPrices<NinjaExchangeResponse>(url, ninjaLimiter, options);
+  return { ...data, fetchedAt };
 }
 
 /**
@@ -120,8 +126,7 @@ export async function getNinjaItemOverview(
   league: string,
   type: string,
 ): Promise<NinjaItemOverviewResponse> {
-  const url = `${NINJA_POE2_BASE}/exchange/current/overview?league=${encodeURIComponent(league)}&type=${encodeURIComponent(type)}`;
-  const raw = await fetchJson<NinjaExchangeResponse>(url, ninjaLimiter);
+  const raw = await getNinjaExchangeOverview(league, type);
 
   const coreNames = new Map<string, NinjaExchangeCoreItem>();
   for (const item of raw.core.items) {

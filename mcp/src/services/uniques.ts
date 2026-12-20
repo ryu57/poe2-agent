@@ -8,13 +8,11 @@
  * Replaces the poe2scout.com client, whose /api routes no longer return JSON.
  */
 
-import { RateLimiter, fetchJson } from './http.js';
+import { RateLimiter } from './http.js';
+import { type PriceOptions, fetchPrices } from './prices.js';
 
-// Shares poe.ninja's conservative budget; responses are cached, so this is rarely hit.
+// Shares poe.ninja's conservative budget; responses are saved, so this is rarely hit.
 const ninjaUniqueLimiter = new RateLimiter(10, 5 * 60 * 1000);
-
-/** Overview responses are large (up to ~700 KB) and change slowly. */
-const CACHE_TTL_MS = 15 * 60 * 1000;
 
 /** Unique categories, mapped to poe.ninja overview types. */
 export type UniqueCategory = 'armour' | 'weapon' | 'accessory' | 'jewel' | 'flask' | 'charm';
@@ -41,6 +39,8 @@ interface NinjaUniqueLine {
 interface NinjaUniqueOverview {
   core: { rates: Record<string, number>; primary: string; secondary: string };
   lines: NinjaUniqueLine[];
+  /** When these prices were downloaded (added by this server). */
+  fetchedAt?: number;
 }
 
 /** Normalized unique item price result. */
@@ -52,35 +52,31 @@ export interface UniqueItemPrice {
   volume: number;
   iconUrl: string | null;
   category: string;
-}
-
-const cache = new Map<string, { at: number; data: NinjaUniqueOverview }>();
-
-/** Clear the in-memory overview cache (for tests). */
-export function clearUniquePriceCache(): void {
-  cache.clear();
+  /** When the price was downloaded. */
+  fetchedAt?: number;
 }
 
 /**
- * Fetch (or reuse cached) poe.ninja unique overview for a category.
+ * Fetch (or reuse the saved) poe.ninja unique overview for a category.
  * @param category - Unique category
  * @param league - League display name, e.g. "Conquerors of Wraeclast"
+ * @param options - Set `refresh` to skip saved prices
  */
 export async function getNinjaUniqueOverview(
   category: UniqueCategory,
   league: string,
+  options?: PriceOptions,
 ): Promise<NinjaUniqueOverview> {
   const type = CATEGORY_TO_NINJA_TYPE[category];
-  const key = `${league}|${type}`;
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.data;
-
   const url =
     `https://poe.ninja/poe2/api/economy/stash/current/item/overview` +
     `?league=${encodeURIComponent(league)}&type=${encodeURIComponent(type)}`;
-  const data = await fetchJson<NinjaUniqueOverview>(url, ninjaUniqueLimiter);
-  cache.set(key, { at: Date.now(), data });
-  return data;
+  const { data, fetchedAt } = await fetchPrices<NinjaUniqueOverview>(
+    url,
+    ninjaUniqueLimiter,
+    options,
+  );
+  return { ...data, fetchedAt };
 }
 
 /** Convert a line's primary-currency value to chaos using the response rates. */
@@ -97,6 +93,7 @@ function toPrice(line: NinjaUniqueLine, overview: NinjaUniqueOverview, category:
     volume: line.listingCount ?? 0,
     iconUrl: line.icon ?? null,
     category,
+    fetchedAt: overview.fetchedAt,
   };
 }
 
@@ -125,14 +122,16 @@ export function mapItemClassToUniqueCategory(itemClass: string): UniqueCategory 
  * @param category - Unique category slug
  * @param query - Case-insensitive partial match on name or base type
  * @param league - League display name
+ * @param options - Set `refresh` to skip saved prices
  */
 export async function searchUniquePrices(
   category: string,
   query: string,
   league: string,
+  options?: PriceOptions,
 ): Promise<UniqueItemPrice[]> {
   if (!(category in CATEGORY_TO_NINJA_TYPE)) return [];
-  const overview = await getNinjaUniqueOverview(category as UniqueCategory, league);
+  const overview = await getNinjaUniqueOverview(category as UniqueCategory, league, options);
   const q = query.toLowerCase();
   return overview.lines
     .filter((l) => l.name.toLowerCase().includes(q) || l.baseType.toLowerCase().includes(q))
@@ -151,7 +150,7 @@ export async function lookupUniquePrice(
   name: string,
   itemClass: string,
   league: string,
-): Promise<{ chaos: number; volume: number } | null> {
+): Promise<{ chaos: number; volume: number; fetchedAt?: number } | null> {
   const category = mapItemClassToUniqueCategory(itemClass);
   if (!category) return null;
 
@@ -161,7 +160,11 @@ export async function lookupUniquePrice(
     const matches = overview.lines.filter((l) => l.name.toLowerCase() === lower && !l.corrupted);
     if (matches.length === 0) return null;
     const best = matches.reduce((a, b) => ((b.listingCount ?? 0) > (a.listingCount ?? 0) ? b : a));
-    return { chaos: toChaos(best.primaryValue, overview.core), volume: best.listingCount ?? 0 };
+    return {
+      chaos: toChaos(best.primaryValue, overview.core),
+      volume: best.listingCount ?? 0,
+      fetchedAt: overview.fetchedAt,
+    };
   } catch (err) {
     console.error(
       `poe.ninja: failed to look up unique "${name}":`,

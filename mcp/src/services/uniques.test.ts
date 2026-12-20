@@ -4,8 +4,8 @@ import {
   lookupUniquePrice,
   mapItemClassToUniqueCategory,
   getNinjaUniqueOverview,
-  clearUniquePriceCache,
 } from './uniques.js';
+import { clearPriceMemory } from './prices.js';
 
 const overview = {
   core: { rates: { exalted: 220, chaos: 20 }, primary: 'divine', secondary: 'chaos' },
@@ -36,7 +36,7 @@ function stubFetch(body: unknown = overview) {
 
 beforeEach(() => {
   vi.restoreAllMocks();
-  clearUniquePriceCache();
+  clearPriceMemory();
 });
 
 describe('getNinjaUniqueOverview', () => {
@@ -105,11 +105,11 @@ describe('lookupUniquePrice', () => {
   it('picks the most-listed non-corrupted variant', async () => {
     stubFetch();
 
-    expect(await lookupUniquePrice('Blood Price', 'Helmets', 'L')).toEqual({
+    expect(await lookupUniquePrice('Blood Price', 'Helmets', 'L')).toMatchObject({
       chaos: 10,
       volume: 4000,
     });
-    expect(await lookupUniquePrice('constricting command', 'Helmets', 'L')).toEqual({
+    expect(await lookupUniquePrice('constricting command', 'Helmets', 'L')).toMatchObject({
       chaos: 5,
       volume: 2600,
     });

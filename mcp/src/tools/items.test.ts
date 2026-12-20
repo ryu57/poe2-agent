@@ -133,7 +133,9 @@ describe('poe2_item_price', () => {
 
     expect(result.content[0]!.text).toContain("Kaom's Heart");
     expect(result.content[0]!.text).not.toContain('No items found');
-    expect(searchUniquePrices).toHaveBeenCalledWith('armour', 'kaom', 'Standard');
+    expect(searchUniquePrices).toHaveBeenCalledWith('armour', 'kaom', 'Standard', {
+      refresh: undefined,
+    });
   });
 
   it('searches exchange types via poe.ninja and unique types via poe.ninja uniques when type is omitted', async () => {
@@ -190,7 +192,7 @@ describe('poe2_item_price', () => {
     expect(result.content[0]!.text).toContain('UniqueFlask');
   });
 
-  it('silently skips poe.ninja uniques errors for unique types', async () => {
+  it('names unique categories that could not be loaded', async () => {
     vi.mocked(searchUniquePrices).mockRejectedValue(new Error('Network error'));
 
     const result = await handler({
@@ -200,7 +202,19 @@ describe('poe2_item_price', () => {
     });
 
     expect(result.content[0]!.text).toContain('No items found');
+    expect(result.content[0]!.text).toContain("Couldn't load: UniqueWeapon");
     expect(result.isError).toBeUndefined();
+  });
+
+  it('says how old the prices are', async () => {
+    vi.mocked(getNinjaExchangeOverview).mockResolvedValue({
+      ...mockExchangeResponse([{ id: 'divine', primaryValue: 1 }]),
+      fetchedAt: Date.now() - 5 * 60 * 60 * 1000,
+    });
+
+    const result = await handler({ name: 'divine', type: 'Currency', league: 'Standard' });
+
+    expect(result.content[0]!.text).toContain('Prices from 5 hours ago.');
   });
 });
 
