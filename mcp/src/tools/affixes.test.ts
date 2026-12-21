@@ -46,6 +46,7 @@ function mockSearch(extra: Partial<AffixSearch> = {}, age = 0): void {
       uniquesUpdatedAt: Date.UTC(2026, 11, 20),
     },
     matched: null,
+    oddsFrom: null,
     affixes: [affix()],
     augments: [],
     uniques: [],
@@ -94,6 +95,36 @@ describe('poe2_affix_search', () => {
     expect(text).toContain('  - Tier 2: Leech 6% as Mana (modifier level 38)');
   });
 
+  it('shows estimated odds for an item', async () => {
+    const tiers = [
+      { name: 'A', level: 65, text: 'Leech 8%', chance: 0.01 },
+      { name: 'B', level: 38, text: 'Leech 6%', chance: 0.24 },
+    ];
+    mockSearch({ matched: 'any Ring', oddsFrom: 'Ring', affixes: [affix({ tiers })] });
+    const { text } = await run({ item: 'Ring', all_tiers: true, min_modifier_level: 35 });
+    expect(text).toContain('modifier level 65) | any tier 1 in 4, this tier 1 in 100');
+    expect(text).toContain('Tier 2: Leech 6% (modifier level 38) | 1 in 4.2');
+    expect(text).toContain('community estimates');
+    expect(text).toContain('modifier level 35 or higher');
+    expect(text).not.toContain('has none yet');
+
+    mockSearch({
+      matched: 'any Two Hand Sword',
+      oddsFrom: 'Two Hand Mace',
+      affixes: [affix({ tiers: tiers.slice(0, 1) })],
+    });
+    const sword = await run({ item: 'Two Hand Sword' });
+    expect(sword.text).toContain('they come from the Two Hand Mace class');
+    expect(sword.text).toContain('(1 tier, modifier level 65) | 1 in 100');
+  });
+
+  it('says when an item has no odds', async () => {
+    mockSearch({ matched: 'any Jewel' });
+    expect((await run({ item: 'Jewel' })).text).toContain('No estimated odds are known');
+    mockSearch({ matched: 'any Jewel', affixes: [affix({ source: 'desecrated' })] });
+    expect((await run({ item: 'Jewel' })).text).not.toContain('odds are known');
+  });
+
   it('passes the filters on and only names partial coverage for one item', async () => {
     mockSearch({
       matched: 'any Gloves',
@@ -108,12 +139,20 @@ describe('poe2_affix_search', () => {
     const { text } = await run({
       item: 'Gloves',
       item_level: 70,
+      min_modifier_level: 35,
       type: 'suffix',
       source: 'normal',
       refresh: true,
     });
     expect(findAffixes).toHaveBeenCalledWith(
-      { text: undefined, item: 'Gloves', itemLevel: 70, type: 'suffix', source: 'normal' },
+      {
+        text: undefined,
+        item: 'Gloves',
+        itemLevel: 70,
+        minModifierLevel: 35,
+        type: 'suffix',
+        source: 'normal',
+      },
       { refresh: true },
     );
     expect(text).toContain('## Affixes: on Gloves, item level 70');

@@ -1,6 +1,6 @@
 /**
  * Local database of item modifiers (affixes), built from the game data RePoE publishes, and of unique
- * items, built from Path of Building's lists.
+ * items, built from Path of Building's lists. Roll chances are estimates from poe2db.
  *
  * It answers "which items can roll X?" and "what can this item roll?" without downloading anything.
  * Modifiers change between patches, so the file records when it was downloaded and from which game
@@ -23,12 +23,13 @@ import {
   UNIQUE_FILES,
   type UniqueMod,
 } from './uniqueMods.js';
+import { downloadWeights, weightKey, weightsFor, type PageWeights } from './weights.js';
 
 const REPOE_BASE = 'https://repoe-fork.github.io/poe2';
 const DOWNLOAD_TIMEOUT_MS = 60 * 1000;
 
 /** Raise when the tables change, so an old file is rebuilt instead of failing. */
-const SCHEMA_VERSION = '2';
+const SCHEMA_VERSION = '3';
 
 /** After this long, results warn that a patch may have changed the data. */
 export const AFFIX_STALE_MS = 14 * 24 * 60 * 60 * 1000;
@@ -70,6 +71,8 @@ export interface AffixData {
   augments: Record<string, RawAugment>;
   /** Text of PoB's unique item files. */
   uniqueFiles: string[];
+  /** Estimated roll weights, by poe2db page. */
+  weights: Record<string, PageWeights>;
   /** When PoB last changed its unique items, if known. */
   uniquesUpdatedAt: number | null;
   /** When RePoE last updated its files, if it says so. */
@@ -94,6 +97,8 @@ export interface AffixTier {
   name: string;
   level: number;
   text: string;
+  /** Estimated chance from 0 to 1 that a new normal prefix, or suffix, is this tier. */
+  chance?: number;
 }
 
 /** A modifier with all its tiers, on one or more item classes. Tiers are ordered best first. */
@@ -129,6 +134,8 @@ export interface AffixQuery {
   /** Base type ("Prismatic Ring"), item class ("Ring") or unique item ("Blood Price"). */
   item?: string;
   itemLevel?: number;
+  /** Lowest modifier level the currency can add, such as 44 for a Greater Orb of Transmutation. */
+  minModifierLevel?: number;
   type?: AffixType;
   source?: AffixSource | 'unique';
 }
@@ -137,6 +144,8 @@ export interface AffixSearch {
   info: AffixInfo;
   /** What `item` matched, or null when every item was searched. */
   matched: string | null;
+  /** Item class the odds were measured on, or null when there are none for the item. */
+  oddsFrom: string | null;
   affixes: AffixResult[];
   augments: AugmentResult[];
   uniques: UniqueResult[];
@@ -187,7 +196,8 @@ const SCHEMA = `
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   -- Base types with the same tags can roll the same modifiers, so rolls are stored per tag set
   CREATE TABLE tag_set (
-    id INTEGER PRIMARY KEY, item_class TEXT NOT NULL, domain TEXT NOT NULL, tags TEXT NOT NULL
+    id INTEGER PRIMARY KEY, item_class TEXT NOT NULL, domain TEXT NOT NULL, tags TEXT NOT NULL,
+    weights_from TEXT -- Item class the weights were measured on
   );
   CREATE TABLE base (
     id INTEGER PRIMARY KEY, name TEXT NOT NULL, drop_level INTEGER NOT NULL,
@@ -199,6 +209,7 @@ const SCHEMA = `
   );
   CREATE TABLE roll (
     mod_id INTEGER NOT NULL REFERENCES mod(id), tag_set_id INTEGER NOT NULL REFERENCES tag_set(id),
+    weight INTEGER, -- Estimated, and null when unknown
     PRIMARY KEY (mod_id, tag_set_id)
   ) WITHOUT ROWID;
   CREATE TABLE augment (
@@ -246,9 +257,12 @@ function fillDatabase(db: DatabaseSync, data: AffixData, downloadedAt: number): 
   db.exec(SCHEMA);
   db.exec('BEGIN');
 
-  const addTagSet = db.prepare('INSERT INTO tag_set VALUES (?, ?, ?, ?)');
+  const addTagSet = db.prepare('INSERT INTO tag_set VALUES (?, ?, ?, ?, ?)');
   const addBase = db.prepare('INSERT INTO base (name, drop_level, tag_set_id) VALUES (?, ?, ?)');
-  const tagSets = new Map<string, { id: number; domain: string; tags: Set<string> }>();
+  const tagSets = new Map<
+    string,
+    { id: number; domain: string; tags: Set<string>; weights: PageWeights | null }
+  >();
   let bases = 0;
   for (const base of Object.values(data.bases)) {
     if (!ITEM_DOMAINS.has(base.domain) || base.release_state !== 'released') continue;
@@ -259,16 +273,22 @@ function fillDatabase(db: DatabaseSync, data: AffixData, downloadedAt: number): 
     const key = `${itemClass}|${base.domain}|${tags}`;
     let tagSet = tagSets.get(key);
     if (!tagSet) {
-      tagSet = { id: tagSets.size + 1, domain: base.domain, tags: new Set(base.tags) };
+      const found = weightsFor(data.weights, itemClass, base.tags);
+      tagSet = {
+        id: tagSets.size + 1,
+        domain: base.domain,
+        tags: new Set(base.tags),
+        weights: found?.weights ?? null,
+      };
       tagSets.set(key, tagSet);
-      addTagSet.run(tagSet.id, itemClass, base.domain, tags);
+      addTagSet.run(tagSet.id, itemClass, base.domain, tags, found?.from ?? null);
     }
     addBase.run(base.name, base.drop_level, tagSet.id);
     bases++;
   }
 
   const addMod = db.prepare('INSERT INTO mod VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-  const addRoll = db.prepare('INSERT INTO roll VALUES (?, ?)');
+  const addRoll = db.prepare('INSERT INTO roll VALUES (?, ?, ?)');
   let mods = 0;
   for (const [key, mod] of Object.entries(data.mods)) {
     const kind = classify(mod);
@@ -282,7 +302,10 @@ function fillDatabase(db: DatabaseSync, data: AffixData, downloadedAt: number): 
     const family = mod.groups.filter(Boolean).join('+') || key;
     const text = mod.text ? cleanText(mod.text) : `(no text) ${mod.name || key}`;
     addMod.run(id, key, mod.name, kind.source, kind.type, family, mod.required_level, text);
-    for (const set of rollsOn) addRoll.run(id, set.id);
+    const weight = weightKey(kind.type, family, mod.required_level, mod.name);
+    for (const set of rollsOn) {
+      addRoll.run(id, set.id, kind.source === 'normal' ? (set.weights?.[weight] ?? null) : null);
+    }
   }
 
   const addAugment = db.prepare('INSERT INTO augment VALUES (?, ?, ?, ?, ?)');
@@ -392,22 +415,25 @@ async function downloadUniquesDate(): Promise<number | null> {
 
 /** Download everything the database needs. */
 export async function downloadAffixData(): Promise<AffixData> {
-  const [mods, bases, augments, gameVersion, uniquesUpdatedAt, uniqueFiles] = await Promise.all([
-    download(`${REPOE_BASE}/mods.min.json`),
-    download(`${REPOE_BASE}/base_items.min.json`),
-    download(`${REPOE_BASE}/augments.min.json`),
-    downloadGameVersion(),
-    downloadUniquesDate(),
-    Promise.all(
-      UNIQUE_FILES.map(async (file) => (await download(`${POB_UNIQUES_URL}/${file}.lua`)).text()),
-    ),
-  ]);
+  const [mods, bases, augments, gameVersion, uniquesUpdatedAt, weights, uniqueFiles] =
+    await Promise.all([
+      download(`${REPOE_BASE}/mods.min.json`),
+      download(`${REPOE_BASE}/base_items.min.json`),
+      download(`${REPOE_BASE}/augments.min.json`),
+      downloadGameVersion(),
+      downloadUniquesDate(),
+      downloadWeights(),
+      Promise.all(
+        UNIQUE_FILES.map(async (file) => (await download(`${POB_UNIQUES_URL}/${file}.lua`)).text()),
+      ),
+    ]);
   const updated = Date.parse(mods.headers.get('last-modified') ?? '');
   return {
     mods: (await mods.json()) as AffixData['mods'],
     bases: (await bases.json()) as AffixData['bases'],
     augments: (await augments.json()) as AffixData['augments'],
     uniqueFiles,
+    weights,
     uniquesUpdatedAt,
     sourceUpdatedAt: Number.isNaN(updated) ? null : updated,
     gameVersion,
@@ -535,6 +561,27 @@ function template(text: string): string {
 const hasWord = (column: string) =>
   `instr(' ' || replace(replace(lower(${column}), '(', ' '), '+', ' '), ' ' || ?) > 0`;
 
+/** Total weight of everything that can roll, by tag set and type. The search text doesn't limit it. */
+function weightTotals(db: DatabaseSync, query: AffixQuery): Map<string, number> {
+  const rows = db
+    .prepare(
+      `SELECT r.tag_set_id AS tag_set, m.type, SUM(r.weight) AS total
+       FROM roll r JOIN mod m ON m.id = r.mod_id
+       WHERE r.weight IS NOT NULL AND m.level BETWEEN ? AND ? GROUP BY r.tag_set_id, m.type`,
+    )
+    .all(query.minModifierLevel ?? 0, query.itemLevel ?? 100);
+  return new Map(rows.map((row) => [`${row['tag_set']}|${row['type']}`, Number(row['total'])]));
+}
+
+/** Keep the odds only if they are the same on every base type the result stands for. */
+function mergeOdds(tiers: AffixTier[], others: Iterable<AffixTier>): void {
+  let i = 0;
+  for (const other of others) {
+    const tier = tiers[i++]!;
+    if (tier.chance !== other.chance) delete tier.chance;
+  }
+}
+
 function searchAffixes(
   db: DatabaseSync,
   query: AffixQuery,
@@ -550,12 +597,14 @@ function searchAffixes(
   for (const word of words) add(hasWord('m.text'), word);
   if (item) add('t.id IN (SELECT value FROM json_each(?))', JSON.stringify(item.tagSets));
   if (query.itemLevel !== undefined) add('m.level <= ?', query.itemLevel);
+  if (query.minModifierLevel !== undefined) add('m.level >= ?', query.minModifierLevel);
   if (query.type) add('m.type = ?', query.type);
   if (query.source) add('m.source = ?', query.source);
 
   const rows = db
     .prepare(
-      `SELECT m.id, m.name, m.source, m.type, m.family, m.level, m.text, t.item_class, t.id AS tag_set
+      `SELECT m.id, m.name, m.source, m.type, m.family, m.level, m.text, r.weight,
+         t.item_class, t.id AS tag_set
        FROM mod m JOIN roll r ON r.mod_id = m.id JOIN tag_set t ON t.id = r.tag_set_id
        ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
        ORDER BY m.level DESC, m.id DESC`,
@@ -585,6 +634,7 @@ function searchAffixes(
     tagSet: number;
     tiers: Map<number, AffixTier>;
   }
+  const totals = item ? weightTotals(db, query) : new Map<string, number>();
   const entries = new Map<string, Entry>();
   for (const row of rows) {
     const text = String(row['text']);
@@ -599,10 +649,12 @@ function searchAffixes(
       entry = { family, source, type, itemClass, tagSet, tiers: new Map() };
       entries.set(key, entry);
     }
+    const total = row['weight'] === null ? undefined : totals.get(`${tagSet}|${type}`);
     entry.tiers.set(Number(row['id']), {
       name: String(row['name']),
       level: Number(row['level']),
       text,
+      ...(total ? { chance: Number(row['weight']) / total } : {}),
     });
   }
 
@@ -616,6 +668,8 @@ function searchAffixes(
     if (!result) {
       result = { ...kind, tiers: [...tiers.values()], names: new Map() };
       results.set(key, result);
+    } else {
+      mergeOdds(result.tiers, tiers.values());
     }
     const names = result.names.get(itemClass) ?? new Set<string>();
     for (const name of namesPerSet.get(tagSet) ?? []) names.add(name);
@@ -631,6 +685,17 @@ function searchAffixes(
       }))
       .sort((a, b) => a.itemClass.localeCompare(b.itemClass)),
   }));
+}
+
+/** Item class behind the odds of the matched base types, if they have any. */
+function readOddsSource(db: DatabaseSync, item: MatchedItem | null): string | null {
+  const row = db
+    .prepare(
+      `SELECT weights_from FROM tag_set
+       WHERE weights_from IS NOT NULL AND id IN (SELECT value FROM json_each(?)) LIMIT 1`,
+    )
+    .get(JSON.stringify(item?.tagSets ?? []));
+  return row ? String(row['weights_from']) : null;
 }
 
 function searchAugments(db: DatabaseSync, words: string[]): AugmentResult[] {
@@ -717,6 +782,7 @@ export async function findAffixes(
     return {
       info: readInfo(db),
       matched: item?.label ?? null,
+      oddsFrom: readOddsSource(db, item),
       affixes: query.source === 'unique' || named ? [] : searchAffixes(db, query, words, item),
       augments: rollsOnly || named ? [] : searchAugments(db, words),
       uniques: withUniques ? searchUniques(db, words, item) : [],

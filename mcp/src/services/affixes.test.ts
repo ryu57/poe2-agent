@@ -10,6 +10,7 @@ import {
   type AffixData,
 } from './affixes.js';
 import { UNIQUE_FILES } from './uniqueMods.js';
+import { WEIGHT_PAGES, weightKey } from './weights.js';
 
 const mod = (
   text: string | null,
@@ -139,6 +140,12 @@ Sockets: S S
 ]],
 }`,
   ],
+  weights: {
+    Rings: {
+      [weightKey('suffix', 'ManaLeech', 20, 'of Level 20')]: 300,
+      [weightKey('suffix', 'ManaLeech', 38, 'of Level 38')]: 100,
+    },
+  },
   uniquesUpdatedAt: Date.UTC(2026, 11, 19),
   sourceUpdatedAt: Date.UTC(2026, 11, 20),
   gameVersion: '1.0.0.5.3',
@@ -160,8 +167,8 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-/** Three RePoE files, its index page, PoB's last change and its unique item files. */
-const DOWNLOADS = 5 + UNIQUE_FILES.length;
+/** Three RePoE files, its index page, poe2db's pages, PoB's last change and its unique item files. */
+const DOWNLOADS = 5 + UNIQUE_FILES.length + WEIGHT_PAGES.length;
 
 function stubDownload(
   options: { version?: boolean; lastModified?: boolean; status?: number } = {},
@@ -174,6 +181,7 @@ function stubDownload(
         ? new Response('[{"commit":{"author":{"date":"2026-12-19T00:00:00Z"}}}]')
         : new Response('[]');
     }
+    if (url.startsWith('https://poe2db.tw')) return new Response('', { status: 500 });
     if (name!.endsWith('.lua')) {
       return new Response(name === 'ring.lua' ? DATA.uniqueFiles[0] : 'return {\n}', { status });
     }
@@ -311,6 +319,40 @@ describe('findAffixes', () => {
       'Quarterstaff',
     );
     expect((await findAffixes({ item: 'Quarterstaff' })).matched).toBe('any Quarterstaff');
+  });
+
+  it('estimates odds from everything that can roll, whatever the search text is', async () => {
+    const odds = async (query: Parameters<typeof findAffixes>[0]) => {
+      const { affixes, oddsFrom } = await findAffixes({
+        text: 'leech',
+        source: 'normal',
+        ...query,
+      });
+      return [oddsFrom, affixes.map((a) => a.tiers.map((t) => t.chance))];
+    };
+    expect(await odds({ item: 'Ring' })).toEqual(['Ring', [[0.25, 0.75]]]);
+    expect(await odds({ item: 'Ring', itemLevel: 30 })).toEqual(['Ring', [[1]]]);
+    expect(await odds({ item: 'Ring', minModifierLevel: 35 })).toEqual(['Ring', [[1]]]);
+    expect(await odds({ item: 'Plate Gloves' })).toEqual([
+      null,
+      [[undefined, undefined, undefined]],
+    ]);
+    expect((await odds({}))[0]).toBeNull();
+  });
+
+  it('gives no odds when they differ between the base types searched', async () => {
+    const leech = (weight: number) => ({
+      [weightKey('suffix', 'ManaLeech', 20, 'of Level 20')]: weight,
+      [weightKey('suffix', 'ManaLeech', 38, 'of Level 38')]: 100,
+    });
+    const weights = { Gloves_int: leech(300), Gloves_str: leech(100) };
+    const g2 = base('Plate Gloves', 'Gloves', ['gloves', 'str_armour', 'default']);
+    await writeAffixDb({ ...DATA, weights, bases: { ...DATA.bases, g2 } }, file);
+    const chance = async (item: string) =>
+      (await findAffixes({ text: 'leech', item })).affixes[0]!.tiers.at(-1)!.chance;
+    expect(await chance('Silk Gloves')).toBe(0.75);
+    expect(await chance('Plate Gloves')).toBe(0.5);
+    expect(await chance('Gloves')).toBeUndefined();
   });
 
   it('includes socketables that match the text', async () => {

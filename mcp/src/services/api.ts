@@ -19,3 +19,4 @@ export * from './gems.js';
 export * from './planner.js';
 export * from './affixes.js';
 export * from './uniqueMods.js';
+export * from './weights.js';

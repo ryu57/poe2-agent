@@ -130,7 +130,7 @@ Prices from poe.ninja are saved in `mcp/.cache/prices` and reused for a day, als
 
 #### Saved Item Modifiers
 
-`poe2_affix_search` reads a SQLite file, `mcp/.cache/affixes.db`. It's built on first use from RePoE's game data and Path of Building's list of uniques. SQLite comes with Node.js, so there's nothing to install or run.
+`poe2_affix_search` reads a SQLite file, `mcp/.cache/affixes.db`. It's built on first use from RePoE's game data and Path of Building's list of uniques. Estimated roll chances come from poe2db.tw. The game files don't contain them, so they are community estimates, and classes without any, such as swords, borrow them from a similar class. SQLite comes with Node.js, so there's nothing to install or run.
 
 Modifiers change between patches. The file records when it was downloaded and from which game version, and every result shows both. To download it again after a patch, run `npm run affixes` or pass `refresh: true`. Results warn when the copy is more than two weeks old. Set the `POE2_AFFIX_DB` environment variable to keep the file somewhere else.
 
@@ -436,6 +436,7 @@ mcp/
 │   │   ├── character.ts            # Character lookup via poe.ninja PoB export
 │   │   ├── trade.ts                # Official trade site search, stat lookup, rate limiting
 │   │   ├── poe2db.ts               # poe2db.tw HTML parsing & translation cache
+│   │   ├── weights.ts              # Estimated modifier weights from poe2db.tw
 │   │   ├── wiki.ts                 # poe2wiki.net MediaWiki API
 │   │   ├── strings.ts              # 11-language keyword mappings for item parsing
 │   │   ├── logfile.ts              # Client.txt log parsing

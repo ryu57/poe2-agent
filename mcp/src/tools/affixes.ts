@@ -48,17 +48,44 @@ function formatItems(items: AffixResult['items'], singleClass: boolean): string 
   return text && ` | ${text}`;
 }
 
+/** Chance as "1 in N", which is easier to judge than a small percentage. */
+function formatOdds(tiers: AffixResult['tiers']): string {
+  if (tiers.some((tier) => tier.chance === undefined)) return '';
+  const chance = tiers.reduce((sum, tier) => sum + (tier.chance ?? 0), 0);
+  const tries = 1 / chance;
+  return `1 in ${tries < 10 ? Number(tries.toFixed(1)) : Math.round(tries)}`;
+}
+
+/** Explain the odds, or why there are none. */
+function formatOddsNote(search: AffixSearch): string {
+  const { affixes, oddsFrom } = search;
+  if (!affixes.some((affix) => affix.source === 'normal')) return '';
+  if (!oddsFrom) return '*No estimated odds are known for this item.*';
+  const borrowed = search.matched?.includes(oddsFrom)
+    ? ''
+    : ` This item class has none yet, so they come from the ${oddsFrom} class.`;
+  return (
+    '*Odds are community estimates from poe2db.tw: how often one new normal prefix is this, or one ' +
+    `new suffix for suffixes, on an item with that side empty.${borrowed} No odds shown means unknown ` +
+    'or different between base types.*'
+  );
+}
+
 function formatAffix(affix: AffixResult, allTiers: boolean, singleClass: boolean): string[] {
   const { tiers } = affix;
   const best = tiers[0]!;
   const count = tiers.length === 1 ? '1 tier' : `best of ${tiers.length} tiers`;
   const items = formatItems(affix.items, singleClass);
-  const lines = [`- ${best.text} (${count}, modifier level ${best.level})${items}`];
+  const odds = formatOdds(tiers);
+  const bestOdds = tiers.length > 1 && odds ? `, this tier ${formatOdds([best])}` : '';
+  const oddsText = odds && ` | ${tiers.length > 1 ? 'any tier ' : ''}${odds}${bestOdds}`;
+  const lines = [`- ${best.text} (${count}, modifier level ${best.level})${oddsText}${items}`];
   if (allTiers && tiers.length > 1) {
     lines.push(
-      ...tiers
-        .slice(1)
-        .map((tier, i) => `  - Tier ${i + 2}: ${tier.text} (modifier level ${tier.level})`),
+      ...tiers.slice(1).map((tier, i) => {
+        const tierOdds = formatOdds([tier]);
+        return `  - Tier ${i + 2}: ${tier.text} (modifier level ${tier.level})${tierOdds && ` | ${tierOdds}`}`;
+      }),
     );
   }
   return lines;
@@ -82,7 +109,11 @@ function formatUnique(unique: UniqueResult, showAll: boolean): string[] {
 
 function formatSearch(search: AffixSearch, title: string, allTiers: boolean, limit: number) {
   const lines = [`## Affixes: ${title}`, ...formatInfo(search.info)];
-  if (search.matched) lines.push(`Item: ${search.matched}`);
+  if (search.matched) {
+    lines.push(`Item: ${search.matched}`);
+    const note = formatOddsNote(search);
+    if (note) lines.push(note);
+  }
   const affixes = [...search.affixes].sort(
     (a, b) => SOURCES.indexOf(a.source) - SOURCES.indexOf(b.source) || a.type.localeCompare(b.type),
   );
@@ -119,7 +150,7 @@ function formatSearch(search: AffixSearch, title: string, allTiers: boolean, lim
   }
   lines.push(
     '',
-    '*Not covered: essences, roll chances, unique tablets and relics, and these uniques: ' +
+    '*Not covered: essences, unique tablets and relics, and these uniques: ' +
       `${MISSING_UNIQUES.join(', ')}.*`,
   );
   return lines.join('\n');
@@ -142,13 +173,17 @@ Args:
   - item (string): Base type ("Prismatic Ring") , item class ("Ring", "Two Hand Sword")
     or unique ("Blood Price")
   - item_level (number): Hide modifiers this item level can't roll
+  - min_modifier_level (number): Hide modifiers the currency can't add. Greater orbs: 44 for
+    Transmutation and Augmentation, 35 for Regal, Exalted and Chaos. Perfect orbs: 70 and 50
   - type (string): prefix, suffix or corrupted
   - source (string): normal, desecrated, bloodmark, corrupted or unique
   - all_tiers (boolean): List every tier instead of only the best (default: false)
   - limit (number): Modifiers to show (default: 60)
   - refresh (boolean): Download the data again first, such as after a patch (default: false)
 
-Give text, item, or both. Results can't tell how likely a modifier is.
+Give text, item, or both. With an item, results include estimated odds. Give item_level and
+min_modifier_level too, because they change the odds. For armour use a base type, since the odds
+depend on its attributes.
 
 Examples:
   - "What can roll mana leech?" → text="mana leech"
@@ -159,6 +194,13 @@ Examples:
         text: z.string().trim().min(1).optional().describe('Words the modifier must contain'),
         item: z.string().trim().min(1).optional().describe('Base type, item class or unique'),
         item_level: z.number().int().min(1).max(100).optional().describe('Item level'),
+        min_modifier_level: z
+          .number()
+          .int()
+          .min(1)
+          .max(100)
+          .optional()
+          .describe('Lowest modifier level the currency can add'),
         type: z.enum(['prefix', 'suffix', 'corrupted']).optional().describe('Kind of modifier'),
         source: z
           .enum(['normal', 'desecrated', 'bloodmark', 'corrupted', 'unique'])
@@ -175,15 +217,33 @@ Examples:
         openWorldHint: true,
       },
     },
-    async ({ text, item, item_level, type, source, all_tiers, limit, refresh }) => {
+    async ({
+      text,
+      item,
+      item_level,
+      min_modifier_level,
+      type,
+      source,
+      all_tiers,
+      limit,
+      refresh,
+    }) => {
       try {
         if (!text && !item) throw new Error('Give text, item, or both.');
-        const query = { text, item, itemLevel: item_level, type, source };
+        const query = {
+          text,
+          item,
+          itemLevel: item_level,
+          minModifierLevel: min_modifier_level,
+          type,
+          source,
+        };
         const search = await findAffixes(query, { refresh });
         const title = [
           text && `"${text}"`,
           item && `on ${item}`,
           item_level && `item level ${item_level}`,
+          min_modifier_level && `modifier level ${min_modifier_level} or higher`,
         ]
           .filter(Boolean)
           .join(', ');
