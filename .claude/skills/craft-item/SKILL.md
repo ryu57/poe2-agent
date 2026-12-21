@@ -1,12 +1,18 @@
 ---
 name: craft-item
-description: Decide whether and how to craft on a Path of Exile 2 item, and what each step costs. Use when the player asks whether to keep crafting an item, has open prefixes or suffixes, wants to replace a bad modifier, or asks which orb, omen, essence, bone or Forgemark to use.
+description: Decide whether and how to craft on a Path of Exile 2 item, and what each step costs. Use when the player asks whether to keep crafting an item, has open prefixes or suffixes, wants to replace a bad modifier, or asks what a currency, omen, essence, bone, Forgemark, catalyst, rune or soul core does and when to use it.
 argument-hint: "[item and goal]"
 ---
 
 # Craft on an item
 
 Request: $ARGUMENTS
+
+Reference files, to read as needed:
+
+- [strategy.md](strategy.md): how to choose a step, the right order, and recipes. **Read it before planning a craft.**
+- [currencies.md](currencies.md): every crafting currency, when to use it and when not to.
+- [runes.md](runes.md): runes, soul cores and idols.
 
 Tested so far on melee Strength/Dexterity armour. The steps work for other items, but check their
 modifiers the same way.
@@ -35,18 +41,20 @@ result, because a patch can change what rolls. If there was one since, pass `ref
 
 - Sort the families into **good**, **usable** and **useless** for this build. An item can't have two
   modifiers from the same family, so leave out the ones it already has.
-- Essences aren't in the data. Look those up on the wiki.
+- Essences aren't in the data. The common ones are in [currencies.md](currencies.md), the rest on the wiki.
 - The data has no real weights. Give odds as "if every family were equally likely", never as fact.
 
 ## 4. Take the cheapest safe step first
 
-Read [currencies.md](currencies.md) for what each currency does. Get live prices with
+Choose it from the table in [strategy.md](strategy.md). Get live prices with
 `poe2_currency_prices`, and `poe2_exchange_top` for `Ritual` (omens), `Abyss` (bones) and `Essences`.
 
 1. **Open slot:** adding a modifier can't hurt the others. Desecrate first, because you choose one of
    three. Then use Greater Exalted Orbs. Skip prefix or suffix omens when only one side is open.
-2. **Full item with a bad suffix:** Forgemark or Bloodmark it, because the player picks the modifier.
-3. **Full item with a bad prefix:** usually stop. Removing it safely needs an expensive omen.
+2. **Full item with a useless modifier:** Forgemark it, because the player picks which one goes, prefix or suffix.
+   Bloodvials replace suffixes only. Above item level 64 a mark can cost more than the item gains, so price it first.
+3. **Already has a fractured modifier:** it can't be marked. Removing a bad modifier safely then needs an expensive
+   omen, so usually stop.
 4. **Avoid** a plain Chaos Orb, Orb of Annulment, Perfect Essence or Alloy on an item with modifiers worth
    keeping: they remove one at random. Never use a Vaal Orb on gear the player relies on.
 
