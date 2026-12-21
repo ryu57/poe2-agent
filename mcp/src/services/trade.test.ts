@@ -284,10 +284,25 @@ describe('TradeRateLimiter', () => {
 
     let done = false;
     const third = limiter.acquire().then(() => (done = true));
-    await vi.advanceTimersByTimeAsync(9_000);
+    await vi.advanceTimersByTimeAsync(10_500);
     expect(done).toBe(false);
-    await vi.advanceTimersByTimeAsync(1_500);
+    await vi.advanceTimersByTimeAsync(1_000);
     await third;
+    expect(done).toBe(true);
+  });
+
+  it('counts a request from when its response arrived', async () => {
+    const limiter = new TradeRateLimiter('1:10:60');
+    const sentAt = await limiter.acquire();
+    await vi.advanceTimersByTimeAsync(3_000); // A slow response
+    limiter.update(response({}), sentAt);
+
+    let done = false;
+    const next = limiter.acquire().then(() => (done = true));
+    await vi.advanceTimersByTimeAsync(10_500);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(4_000);
+    await next;
     expect(done).toBe(true);
   });
 
@@ -329,7 +344,7 @@ describe('TradeRateLimiter', () => {
     await expect(limiter.acquire()).rejects.toThrow('Try again in 120 seconds');
 
     await vi.advanceTimersByTimeAsync(121_000);
-    await expect(limiter.acquire()).resolves.toBeUndefined();
+    await expect(limiter.acquire()).resolves.toEqual(expect.any(Number));
   });
 
   it('keeps one request spare in long windows and says which limit applies', async () => {
@@ -351,7 +366,7 @@ describe('TradeRateLimiter', () => {
       await expect(second.acquire()).rejects.toThrow('rate limit');
       // Other names keep their own count
       const other = new TradeRateLimiter('3:300:1800', 15_000, 'fetch');
-      await expect(other.acquire()).resolves.toBeUndefined();
+      await expect(other.acquire()).resolves.toEqual(expect.any(Number));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

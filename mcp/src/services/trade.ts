@@ -73,6 +73,12 @@ function mergeHits(a: number[], b: number[]): number[] {
   return merged.sort((x, y) => x - y);
 }
 
+/**
+ * Extra wait after a request leaves a window. The site counts a request when it arrives, and
+ * network delay varies, so requests spaced exactly one window apart can still land inside it.
+ */
+const SAFETY_GAP_MS = 1_000;
+
 /** Windows this long or longer keep one request spare, because their penalties are long. */
 const SPARE_FROM_MS = 60_000;
 
@@ -161,7 +167,7 @@ export class TradeRateLimiter {
       const usable = w.periodMs >= SPARE_FROM_MS && w.max > 1 ? w.max - 1 : w.max;
       if (w.hits.length >= usable) {
         const mustExpire = w.hits[w.hits.length - usable]!;
-        const windowWait = mustExpire + w.periodMs - now + 250;
+        const windowWait = mustExpire + w.periodMs - now + SAFETY_GAP_MS;
         if (windowWait > wait) {
           wait = windowWait;
           reason = `${w.max} requests per ${w.periodMs / 1000} seconds`;
@@ -171,8 +177,11 @@ export class TradeRateLimiter {
     return { wait, reason };
   }
 
-  /** Reserve a request slot, waiting briefly if needed. Calls are served in order. */
-  acquire(): Promise<void> {
+  /**
+   * Reserve a request slot, waiting briefly if needed. Calls are served in order.
+   * @returns The time the slot was taken; pass it to update() with the response
+   */
+  acquire(): Promise<number> {
     const run = this.queue.then(async () => {
       const deadline = Date.now() + this.maxWaitMs;
       for (;;) {
@@ -189,14 +198,28 @@ export class TradeRateLimiter {
       const now = Date.now();
       for (const w of this.windows) w.hits.push(now);
       this.save();
+      return now;
     });
-    this.queue = run.catch(() => undefined);
+    this.queue = run.then(
+      () => undefined,
+      () => undefined,
+    );
     return run;
   }
 
-  /** Update limits and usage from response headers. */
-  update(res: { status: number; headers: Headers }): void {
+  /**
+   * Update limits and usage from response headers.
+   * @param sentAt - What acquire() returned. That request is counted from now instead, because
+   *   the site counted it on arrival, which may have been later than the slot was taken.
+   */
+  update(res: { status: number; headers: Headers }, sentAt?: number): void {
     const now = Date.now();
+    if (sentAt !== undefined) {
+      for (const w of this.windows) {
+        const i = w.hits.lastIndexOf(sentAt);
+        if (i >= 0) w.hits[i] = now;
+      }
+    }
     const rules = (res.headers.get('x-rate-limit-rules') ?? '').split(',').filter(Boolean);
     const next: LimitWindow[] = [];
 
@@ -242,7 +265,7 @@ async function tradeRequest<T>(
   limiter: TradeRateLimiter | null,
   body?: unknown,
 ): Promise<T> {
-  if (limiter) await limiter.acquire();
+  const sentAt = limiter ? await limiter.acquire() : undefined;
   const res = await fetch(url, {
     method: body === undefined ? 'GET' : 'POST',
     headers: {
@@ -252,7 +275,7 @@ async function tradeRequest<T>(
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-  limiter?.update(res);
+  limiter?.update(res, sentAt);
 
   if (res.status === 429) {
     const seconds = res.headers.get('retry-after') ?? '60';

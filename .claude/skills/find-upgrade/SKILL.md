@@ -72,5 +72,7 @@ Damage:
   give the item's name, price and those minimums.
 - Listings sell quickly, so give the stats to look for as a fallback.
 - Hand-made numbers are estimates. Say so, and say what they leave out.
+- Never retype a trade link. Have a script write links to a page in `reports/`, and check that each one
+  decodes.
 
 When the player decides or buys something, update the build file.

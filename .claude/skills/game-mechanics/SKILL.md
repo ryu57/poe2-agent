@@ -80,6 +80,10 @@ entry. Tell the player in one line. Facts about one player's build go in the bui
   leeches better than many small ones. [wiki]
 - Leech counts the damage type after conversion. [wiki]
 
+- **Rares that siphon mana**: the drain and lightning damage sit near the edge of the circle, and it also stops mana recovery. Move in
+  close or leave the circle. Sword Slash costs no mana, so it still works. [wiki, data]
+- **Berserk** costs 0.1% of maximum life per Rage each second while Rage isn't dropping: 44 Rage is 4.4% a second. [data]
+
 ## Defence keywords
 
 - **Iron Reflexes** turns flat evasion into armour, so "increased Evasion" does nothing, including the
