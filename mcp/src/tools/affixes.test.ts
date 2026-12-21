@@ -1,0 +1,166 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+
+vi.mock('../services/api.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../services/api.js')>();
+  return { ...actual, findAffixes: vi.fn() };
+});
+
+import { findAffixes, type AffixResult, type AffixSearch } from '../services/api.js';
+import { registerAffixTools } from './affixes.js';
+
+type ToolHandler = (args: Record<string, unknown>) => Promise<{
+  content: Array<{ type: string; text: string }>;
+  isError?: boolean;
+}>;
+
+function getHandler(): ToolHandler {
+  const registerTool = vi.fn();
+  registerAffixTools({ registerTool } as unknown as McpServer);
+  return registerTool.mock.calls[0]![2] as ToolHandler;
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+
+const affix = (extra: Partial<AffixResult> = {}): AffixResult => ({
+  family: 'ManaLeech',
+  source: 'normal',
+  type: 'suffix',
+  tiers: [
+    { name: 'A', level: 65, text: 'Leech 8% as Mana' },
+    { name: 'B', level: 38, text: 'Leech 6% as Mana' },
+  ],
+  items: [{ itemClass: 'Gloves', bases: ['A', 'B', 'C', 'D', 'E'], totalBases: 5 }],
+  ...extra,
+});
+
+function mockSearch(extra: Partial<AffixSearch> = {}, age = 0): void {
+  vi.mocked(findAffixes).mockResolvedValue({
+    info: {
+      downloadedAt: Date.now() - age,
+      sourceUpdatedAt: null,
+      gameVersion: '1.0.0',
+      mods: 1,
+      bases: 1,
+    },
+    matched: null,
+    affixes: [affix()],
+    augments: [],
+    ...extra,
+  });
+}
+
+const run = async (args: Record<string, unknown>) => {
+  const result = await getHandler()({ all_tiers: false, limit: 60, refresh: false, ...args });
+  return { ...result, text: result.content[0]!.text };
+};
+
+beforeEach(() => {
+  vi.mocked(findAffixes).mockReset();
+  mockSearch();
+});
+
+describe('poe2_affix_search', () => {
+  it('shows the download date, game version and item classes', async () => {
+    const { text } = await run({ text: 'leech' });
+    const today = new Date().toISOString().slice(0, 10);
+    expect(text).toContain(`downloaded ${today} (within the last day), game version 1.0.0`);
+    expect(text).toContain('### Normal suffix');
+    expect(text).toContain('- Leech 8% as Mana (best of 2 tiers, modifier level 65) | Gloves');
+    expect(text).not.toContain('Leech 6%');
+    expect(text).not.toContain('This copy is old');
+  });
+
+  it('warns when the data is old', async () => {
+    mockSearch({}, 20 * DAY);
+    const { text } = await run({ text: 'leech' });
+    expect(text).toContain('(20 days ago)');
+    expect(text).toContain('This copy is old');
+  });
+
+  it('leaves the version out when it is unknown', async () => {
+    mockSearch({}, DAY);
+    const search = await vi.mocked(findAffixes)({});
+    mockSearch({ info: { ...search.info, gameVersion: null } });
+    const { text } = await run({ text: 'leech' });
+    expect(text).toContain('(1 day ago).*');
+  });
+
+  it('lists every tier when asked', async () => {
+    const { text } = await run({ text: 'leech', all_tiers: true });
+    expect(text).toContain('  - Tier 2: Leech 6% as Mana (modifier level 38)');
+  });
+
+  it('passes the filters on and only names partial coverage for one item', async () => {
+    mockSearch({
+      matched: 'any Gloves',
+      affixes: [
+        affix(),
+        affix({ items: [{ itemClass: 'Gloves', bases: ['Silk', 'Mail'], totalBases: 9 }] }),
+        affix({
+          items: [{ itemClass: 'Gloves', bases: ['A', 'B', 'C', 'D', 'E'], totalBases: 9 }],
+        }),
+      ],
+    });
+    const { text } = await run({
+      item: 'Gloves',
+      item_level: 70,
+      type: 'suffix',
+      source: 'normal',
+      refresh: true,
+    });
+    expect(findAffixes).toHaveBeenCalledWith(
+      { text: undefined, item: 'Gloves', itemLevel: 70, type: 'suffix', source: 'normal' },
+      { refresh: true },
+    );
+    expect(text).toContain('## Affixes: on Gloves, item level 70');
+    expect(text).toContain('modifier level 65)\n');
+    expect(text).toContain('modifier level 65) | only Silk, Mail\n');
+    expect(text).toContain('modifier level 65) | only 5 of 9 base types, such as A\n');
+  });
+
+  it('groups by source and cuts long lists', async () => {
+    const one = affix().tiers.slice(0, 1);
+    mockSearch({
+      affixes: [
+        affix({ source: 'corrupted', type: 'corrupted', tiers: one }),
+        affix({ source: 'desecrated' }),
+        affix(),
+      ],
+      augments: [
+        { name: 'Mind Rune', slot: 'Armour', text: '+30 Mana', level: 1 },
+        { name: 'Other Rune', slot: 'Armour', text: '+40 Mana', level: 1 },
+      ],
+    });
+    const all = await run({ text: 'mana' });
+    expect(all.text.match(/^### .*/gm)).toEqual([
+      '### Normal suffix',
+      '### Desecrated only suffix',
+      '### Corrupted (Vaal Orb)',
+      '### Runes, soul cores and other socketables',
+    ]);
+    expect(all.text).toContain('(1 tier, modifier level 65)');
+    const cut = await run({ text: 'mana', limit: 1 });
+    expect(cut.text).toContain('2 more not shown. Narrow the search');
+    expect(cut.text).toContain('- 1 more not shown');
+  });
+
+  it('names the class next to partly matching base types', async () => {
+    const items = [{ itemClass: 'Jewel', bases: ['Ruby'], totalBases: 8 }];
+    mockSearch({ affixes: [affix({ items })] });
+    expect((await run({ text: 'leech' })).text).toContain('| Jewel (only Ruby)');
+  });
+
+  it('says when nothing matches', async () => {
+    mockSearch({ affixes: [] });
+    expect((await run({ text: 'nothing' })).text).toContain('No modifiers match.');
+  });
+
+  it('needs text or an item, and reports errors', async () => {
+    expect(await run({})).toMatchObject({ isError: true });
+    vi.mocked(findAffixes).mockRejectedValue(new Error('No base type'));
+    const { isError, text } = await run({ item: 'x' });
+    expect(isError).toBe(true);
+    expect(text).toBe('Affix search failed: No base type');
+  });
+});

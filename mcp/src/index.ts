@@ -10,6 +10,7 @@
  *  - Wiki search (poe2wiki.net)
  *  - Game database lookup (poe2db.tw)
  *  - Meta build overview (poe.ninja builds)
+ *  - Item modifier search (RePoE game data, saved locally)
  *  - Gem data and passive tree planning (Path of Building game data)
  *  - Local logs parsing (Client.txt/LatestClient.txt)
  *
@@ -31,6 +32,7 @@ import { registerCharacterTools } from './tools/character.js';
 import { registerTradeTools } from './tools/trade.js';
 import { registerGemTools } from './tools/gems.js';
 import { registerPlannerTools } from './tools/planner.js';
+import { registerAffixTools } from './tools/affixes.js';
 import { detectCurrentLeague } from './services/ninja.js';
 import { CLI_LEAGUE, DEFAULT_LEAGUE, setDefaultLeague } from './constants.js';
 
@@ -68,6 +70,7 @@ async function main(): Promise<void> {
   registerTradeTools(server);
   registerGemTools(server);
   registerPlannerTools(server, { pob2BuildsPath: pob2Path });
+  registerAffixTools(server);
 
   // Use stdio transport for Claude Desktop integration
   const transport = new StdioServerTransport();

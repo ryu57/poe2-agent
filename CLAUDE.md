@@ -59,21 +59,35 @@ made the answer better or faster.
 
 ## Choosing a tool
 
-| Need                                          | Tool                                                                 |
-| --------------------------------------------- | -------------------------------------------------------------------- |
-| Exact gem numbers, hidden skills, support fit | `poe2_gem_data` (pass the gem's actual level)                        |
-| Nearby passives, their cost, safe refunds     | `poe2_passive_planner`                                               |
-| Rare items for sale                           | `poe2_trade_search`                                                  |
-| Exact mod wording or ID                       | `poe2_trade_stats`                                                   |
-| Currency, runes, uncut gems, uniques          | `poe2_item_price`, `poe2_currency_check`                             |
-| Compare with a ladder or friend's build       | `poe2_pob_compare`                                                   |
-| An item the player pasted                     | `poe2_parse_item`                                                    |
-| Mechanics                                     | `game-mechanics` skill, then `poe2_wiki_search` and `poe2_wiki_page` |
+| Need                                                  | Tool                                                                 |
+| ----------------------------------------------------- | -------------------------------------------------------------------- |
+| Exact gem numbers, hidden skills, support fit         | `poe2_gem_data` (pass the gem's actual level)                        |
+| Nearby passives, their cost, safe refunds             | `poe2_passive_planner`                                               |
+| Rare items for sale                                   | `poe2_trade_search`                                                  |
+| Exact mod wording or ID                               | `poe2_trade_stats`                                                   |
+| Which items can roll a mod, and what an item can roll | `poe2_affix_search`                                                  |
+| Currency, runes, uncut gems, uniques                  | `poe2_item_price`, `poe2_currency_check`                             |
+| Compare with a ladder or friend's build               | `poe2_pob_compare`                                                   |
+| An item the player pasted                             | `poe2_parse_item`                                                    |
+| Mechanics                                             | `game-mechanics` skill, then `poe2_wiki_search` and `poe2_wiki_page` |
 
 Look up gem and passive numbers instead of recalling them. They change between patches.
 
 poe.ninja prices are saved for a day, and results say how old they are. Pass `refresh: true` before a
 large purchase or early in a league.
+
+### Affixes can change
+
+A patch can add, remove or change modifiers. `poe2_affix_search` uses a saved copy, and each result shows its
+download date and game version.
+
+- Check that date before advice that depends on what an item can roll. If there was a patch since, or the
+  copy is over two weeks old, pass `refresh: true`. `npm run affixes` in `mcp/` does the same.
+- Before an expensive or irreversible craft, confirm the modifier on the trade site or wiki too, and tell the
+  player the date of the data.
+- Don't advise holding an item for a future craft as if its modifiers will stay the same. Items that already
+  exist may keep old values that can't roll any more.
+- Affixes written in skills and build files are notes from their date. Look them up again before relying on them.
 
 ## Answering
 

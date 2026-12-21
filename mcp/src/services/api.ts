@@ -17,3 +17,4 @@ export * from './trade.js';
 export * from './passives.js';
 export * from './gems.js';
 export * from './planner.js';
+export * from './affixes.js';

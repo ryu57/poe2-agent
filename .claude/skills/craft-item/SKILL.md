@@ -30,12 +30,12 @@ one costs clearly more. Never craft from scratch on a small budget.
 
 ## 3. List what can roll
 
-```bash
-node .claude/skills/craft-item/scripts/list-mods.mjs "<base type>" <item level> suffix
-```
+Use `poe2_affix_search` with `item` (the base type), `item_level` and `type`. Check the download date in the
+result, because a patch can change what rolls. If there was one since, pass `refresh: true`.
 
 - Sort the families into **good**, **usable** and **useless** for this build. An item can't have two
   modifiers from the same family, so leave out the ones it already has.
+- Essences aren't in the data. Look those up on the wiki.
 - The data has no real weights. Give odds as "if every family were equally likely", never as fact.
 
 ## 4. Take the cheapest safe step first

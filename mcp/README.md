@@ -19,6 +19,7 @@ All data is sourced from **public APIs only**. No API keys, no GGG OAuth registr
 | `poe2_db_lookup`        | Datamined game data: gems, mods, items, translations                                          | [poe2db.tw](https://poe2db.tw/)                                                                 |
 | `poe2_gem_data`         | Exact skill and support gem numbers, hidden triggered skills, and support compatibility       | [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2)              |
 | `poe2_passive_planner`  | Nearest useful passives for a build, their cost, and what is safe to refund                   | [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2)              |
+| `poe2_affix_search`     | Which items can roll a modifier, and what an item can roll, with every tier                   | [RePoE](https://repoe-fork.github.io/poe2/) (saved locally)                                     |
 | `poe2_meta_builds`      | Ladder class distribution with percentages and trends                                         | [poe.ninja](https://poe.ninja/poe2)                                                             |
 | `poe2_log_summary`      | Parse local game logs: zones, sessions, player events                                         | Local logs                                                                                      |
 | `poe2_character`        | Look up any public character by account + name: gear with mods, skills, named passives, stats | [poe.ninja](https://poe.ninja/poe2) (PoB export)                                                |
@@ -29,7 +30,7 @@ All data is sourced from **public APIs only**. No API keys, no GGG OAuth registr
 
 ## Requirements
 
-- Node.js ≥ 22
+- Node.js ≥ 22.13
 - npm
 
 ## Installation
@@ -126,6 +127,14 @@ When not specified, the server detects the current softcore trade challenge leag
 #### Saved Prices
 
 Prices from poe.ninja are saved in `mcp/.cache/prices` and reused for a day, also between sessions. Tool results say how old they are, and `refresh: true` downloads new ones. If poe.ninja can't be reached, the last saved prices are used. Set the `POE2_PRICE_CACHE_DIR` environment variable to use another folder, or to `off` to keep prices in memory only.
+
+#### Saved Item Modifiers
+
+`poe2_affix_search` reads a SQLite file, `mcp/.cache/affixes.db`. It's built on first use from RePoE's game data. SQLite comes with Node.js, so there's nothing to install or run.
+
+Modifiers change between patches. The file records when it was downloaded and from which game version, and every result shows both. To download it again after a patch, run `npm run affixes` or pass `refresh: true`. Results warn when the copy is more than two weeks old. Set the `POE2_AFFIX_DB` environment variable to keep the file somewhere else.
+
+It covers prefixes, suffixes, desecrated, Bloodmark and corrupted modifiers, and socketables. It doesn't cover essences, unique items or roll chances. The `meta` table holds the download details, and any SQLite viewer can open the file.
 
 ### Claude Code
 
@@ -415,11 +424,13 @@ mcp/
 ├── src/
 │   ├── index.ts                    # Entry point: server init, stdio transport
 │   ├── constants.ts                # Shared project constants
+│   ├── build-affixes.ts            # `npm run affixes`: download and rebuild the affix database
 │   ├── services/
 │   │   ├── api.ts                  # Barrel re-export for all service modules
 │   │   ├── http.ts                 # HTTP client, RateLimiter, User-Agent
 │   │   ├── ninja.ts                # poe.ninja exchange & build APIs, current-league detection
 │   │   ├── prices.ts               # Saved poe.ninja prices (memory and disk)
+│   │   ├── affixes.ts              # Item modifier database (SQLite): download, build, search
 │   │   ├── uniques.ts              # poe.ninja unique item pricing
 │   │   ├── character.ts            # Character lookup via poe.ninja PoB export
 │   │   ├── trade.ts                # Official trade site search, stat lookup, rate limiting
@@ -432,6 +443,7 @@ mcp/
 │   │   └── repoe.ts                # RePoE datamined JSON — mod tiers, base item stats
 │   └── tools/
 │       ├── currency.ts             # Currency exchange rate tools
+│       ├── affixes.ts              # Item modifier search
 │       ├── items.ts                # Exchange & unique item price tools
 │       ├── item.ts                 # Clipboard item parser with enrichment (11 languages)
 │       ├── wiki.ts                 # Wiki search & poe2db lookup

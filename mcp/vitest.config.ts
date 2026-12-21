@@ -3,8 +3,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
-    // Never read or write the real saved prices
-    env: { POE2_PRICE_CACHE_DIR: 'off' },
+    // Never read or write the real saved prices and affix database
+    env: { POE2_PRICE_CACHE_DIR: 'off', POE2_AFFIX_DB: 'coverage/unused-affixes.db' },
     outputFile: {
       junit: 'coverage/junit.xml',
     },

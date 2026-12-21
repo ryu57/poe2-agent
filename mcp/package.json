@@ -5,7 +5,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "bin": {
     "poe2-mcp-server": "./dist/index.js"
@@ -16,6 +16,7 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
+    "affixes": "npm run build && node dist/build-affixes.js",
     "dev": "tsc --watch",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
