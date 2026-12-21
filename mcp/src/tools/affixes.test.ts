@@ -42,10 +42,13 @@ function mockSearch(extra: Partial<AffixSearch> = {}, age = 0): void {
       gameVersion: '1.0.0',
       mods: 1,
       bases: 1,
+      uniques: 1,
+      uniquesUpdatedAt: Date.UTC(2026, 11, 20),
     },
     matched: null,
     affixes: [affix()],
     augments: [],
+    uniques: [],
     ...extra,
   });
 }
@@ -149,6 +152,35 @@ describe('poe2_affix_search', () => {
     const items = [{ itemClass: 'Jewel', bases: ['Ruby'], totalBases: 8 }];
     mockSearch({ affixes: [affix({ items })] });
     expect((await run({ text: 'leech' })).text).toContain('| Jewel (only Ruby)');
+  });
+
+  it('shows uniques with their implicits, versions and source', async () => {
+    const mod = (text: string, extra = {}) => ({ text, implicit: false, variants: [], ...extra });
+    const unique = {
+      name: 'Mana Loop',
+      base: 'Gold Ring',
+      itemClass: 'Ring',
+      source: 'No longer obtainable',
+      mods: [
+        mod('Rarity', { implicit: true }),
+        mod('Fire', { variants: ['Red', 'Orange'] }),
+        mod('Any', { variants: ['A', 'B', 'C', 'D'] }),
+      ],
+    };
+    mockSearch({ affixes: [], uniques: [unique] });
+    const { text } = await run({ text: 'x' });
+    expect(text).toContain('Path of Building last updated its uniques 2026-12-20');
+    expect(text).toContain('- **Mana Loop** (Gold Ring, Ring). No longer obtainable\n');
+    expect(text).toContain('  - Rarity (implicit)\n  - Fire [only: Red or Orange]\n');
+    expect(text).toContain('  - Any [only: 4 versions]\n');
+    expect(text).not.toContain('No modifiers match');
+
+    const long = { ...unique, mods: Array.from({ length: 20 }, (_, i) => mod(`Mod ${i}`)) };
+    mockSearch({ uniques: [long] });
+    expect((await run({ text: 'x' })).text).toContain('Mod 19');
+    mockSearch({ uniques: [long, unique] });
+    expect((await run({ text: 'x' })).text).toContain('  - 5 more. Search for this unique');
+    expect((await run({ text: 'x', limit: 1 })).text).toContain('- 1 more not shown');
   });
 
   it('says when nothing matches', async () => {

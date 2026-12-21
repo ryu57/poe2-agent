@@ -9,6 +9,7 @@ import {
   writeAffixDb,
   type AffixData,
 } from './affixes.js';
+import { UNIQUE_FILES } from './uniqueMods.js';
 
 const mod = (
   text: string | null,
@@ -116,6 +117,29 @@ const DATA: AffixData = {
     },
     unnamed: { categories: { Armour: { stat_text: ['+1 Mana'] } } },
   },
+  uniqueFiles: [
+    `-- Item data
+return {
+-- Ring
+[[
+Mana Loop
+Gold Ring
+Version: Pre 1.0.0
+Version: Current
+Source: Drops from unique{The Boss} in normal{The Arena}
+Requires Level 20
+Implicits: 1
+{tags:drop}(6-15)% increased Rarity of Items found
+{version:1}{tags:mana}Gain 5 Mana per enemy killed
+{version:2}{tags:mana}Gain (10-20) Mana per enemy killed
+]],[[
+Blank Silk
+Silk Gloves
+Sockets: S S
+]],
+}`,
+  ],
+  uniquesUpdatedAt: Date.UTC(2026, 11, 19),
   sourceUpdatedAt: Date.UTC(2026, 11, 20),
   gameVersion: '1.0.0.5.3',
 };
@@ -136,12 +160,23 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
+/** Three RePoE files, its index page, PoB's last change and its unique item files. */
+const DOWNLOADS = 5 + UNIQUE_FILES.length;
+
 function stubDownload(
   options: { version?: boolean; lastModified?: boolean; status?: number } = {},
 ) {
   const { version = true, lastModified = true, status = 200 } = options;
   const fetchMock = vi.fn(async (url: string) => {
     const name = url.split('/').at(-1);
+    if (url.startsWith('https://api.github.com')) {
+      return version
+        ? new Response('[{"commit":{"author":{"date":"2026-12-19T00:00:00Z"}}}]')
+        : new Response('[]');
+    }
+    if (name!.endsWith('.lua')) {
+      return new Response(name === 'ring.lua' ? DATA.uniqueFiles[0] : 'return {\n}', { status });
+    }
     if (name === '') {
       return version
         ? new Response('<p>Exported from version 1.0.0.5.3</p>')
@@ -166,6 +201,8 @@ describe('writeAffixDb', () => {
       gameVersion: '1.0.0.5.3',
       mods: 11,
       bases: 6,
+      uniques: 2,
+      uniquesUpdatedAt: DATA.uniquesUpdatedAt,
     });
   });
 
@@ -174,6 +211,10 @@ describe('writeAffixDb', () => {
     await expect(writeAffixDb({ ...DATA, mods: {} }, file)).rejects.toThrow('no usable modifiers');
     expect(await readdir(path.dirname(file))).toEqual(['affixes.db']);
     expect((await findAffixes({ item: 'Gold Ring' })).info.downloadedAt).toBe(DOWNLOADED);
+  });
+
+  it('refuses data without uniques', async () => {
+    await expect(writeAffixDb({ ...DATA, uniqueFiles: [''] }, file)).rejects.toThrow('no unique');
   });
 
   it('replaces an existing file', async () => {
@@ -291,13 +332,50 @@ describe('findAffixes', () => {
     expect((await findAffixes({ text: '10-20' })).affixes).toHaveLength(1);
   });
 
+  it('finds uniques by modifier, with only their current values', async () => {
+    const { uniques } = await findAffixes({ text: 'mana kill' });
+    expect(uniques).toEqual([
+      {
+        name: 'Mana Loop',
+        base: 'Gold Ring',
+        itemClass: 'Ring',
+        source: 'Drops from The Boss in The Arena',
+        mods: [{ text: 'Gain (10-20) Mana per enemy killed', implicit: false, variants: [] }],
+      },
+    ]);
+  });
+
+  it('shows everything about a named unique, and nothing else', async () => {
+    const { matched, uniques, affixes, augments } = await findAffixes({ item: 'mana loop' });
+    expect(matched).toBe('Mana Loop (unique)');
+    expect(uniques[0]!.mods.map((m) => m.implicit)).toEqual([true, false]);
+    expect([...affixes, ...augments]).toEqual([]);
+    const blank = await findAffixes({ item: 'Blank Silk' });
+    expect(blank.uniques).toMatchObject([{ name: 'Blank Silk', mods: [] }]);
+  });
+
+  it('limits uniques to the searched item, and leaves them out when listing what can roll', async () => {
+    const names = async (query: Parameters<typeof findAffixes>[0]) =>
+      (await findAffixes(query)).uniques.map((u) => u.name);
+    expect(await names({ text: 'mana', item: 'Gold Ring' })).toEqual(['Mana Loop']);
+    expect(await names({ text: 'mana', item: 'Iron Ring' })).toEqual([]);
+    expect(await names({ text: 'mana', item: 'Gloves' })).toEqual([]);
+    expect(await names({ text: 'mana', type: 'suffix' })).toEqual([]);
+    expect(await names({ item: 'Ring' })).toEqual([]);
+    const only = await findAffixes({ item: 'Ring', source: 'unique' });
+    expect(only.uniques.map((u) => u.name)).toEqual(['Mana Loop']);
+    expect([...only.affixes, ...only.augments]).toEqual([]);
+  });
+
   it('treats search text literally', async () => {
     expect((await findAffixes({ text: '%_' })).affixes).toEqual([]);
     expect((await findAffixes({ text: "' OR 1=1" })).affixes).toEqual([]);
   });
 
   it('suggests base types for an unknown item', async () => {
-    await expect(findAffixes({ item: 'silk' })).rejects.toThrow('Similar base types: Silk Gloves.');
+    await expect(findAffixes({ item: 'silk' })).rejects.toThrow(
+      'Similar names: Blank Silk, Silk Gloves.',
+    );
     await expect(findAffixes({ item: 'Doom Grip' })).rejects.toThrow('Item classes: Gloves, Jewel');
   });
 });
@@ -306,13 +384,13 @@ describe('downloading', () => {
   it('builds the database when it is missing or damaged, then reuses it', async () => {
     const fetchMock = stubDownload();
     expect((await findAffixes({ text: 'leech' })).affixes.length).toBeGreaterThan(0);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(DOWNLOADS);
     await findAffixes({ text: 'leech' });
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(DOWNLOADS);
 
     await writeFile(file, 'not a database');
     await findAffixes({ text: 'leech' });
-    expect(fetchMock).toHaveBeenCalledTimes(8);
+    expect(fetchMock).toHaveBeenCalledTimes(DOWNLOADS * 2);
   });
 
   it('downloads again when asked', async () => {
@@ -326,7 +404,7 @@ describe('downloading', () => {
   it('shares one download between rebuilds started together', async () => {
     const fetchMock = stubDownload();
     await Promise.all([rebuildAffixDb(), rebuildAffixDb()]);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(DOWNLOADS);
   });
 
   it('works without a version or update time', async () => {
@@ -334,6 +412,7 @@ describe('downloading', () => {
     const data = await downloadAffixData();
     expect(data.gameVersion).toBeNull();
     expect(data.sourceUpdatedAt).toBeNull();
+    expect(data.uniquesUpdatedAt).toBeNull();
     const info = await writeAffixDb(data, file, DOWNLOADED);
     expect(info).toMatchObject({ gameVersion: null, sourceUpdatedAt: null });
   });

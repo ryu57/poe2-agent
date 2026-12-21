@@ -66,6 +66,7 @@ made the answer better or faster.
 | Rare items for sale                                   | `poe2_trade_search`                                                  |
 | Exact mod wording or ID                               | `poe2_trade_stats`                                                   |
 | Which items can roll a mod, and what an item can roll | `poe2_affix_search`                                                  |
+| What a unique does, or which uniques have a mod       | `poe2_affix_search` (`item` or `source: unique`)                     |
 | Currency, runes, uncut gems, uniques                  | `poe2_item_price`, `poe2_currency_check`                             |
 | Compare with a ladder or friend's build               | `poe2_pob_compare`                                                   |
 | An item the player pasted                             | `poe2_parse_item`                                                    |
@@ -79,7 +80,8 @@ large purchase or early in a league.
 ### Affixes can change
 
 A patch can add, remove or change modifiers. `poe2_affix_search` uses a saved copy, and each result shows its
-download date and game version.
+download date and game version. Uniques come from Path of Building, which can lag behind a patch, so
+check its own date too.
 
 - Check that date before advice that depends on what an item can roll. If there was a patch since, or the
   copy is over two weeks old, pass `refresh: true`. `npm run affixes` in `mcp/` does the same.

@@ -6,27 +6,27 @@ All data is sourced from **public APIs only**. No API keys, no GGG OAuth registr
 
 ## Tools
 
-| Tool                    | Description                                                                                   | Source                                                                                          |
-| ----------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `poe2_currency_prices`  | Current exchange rates for all currencies                                                     | [poe.ninja](https://poe.ninja/poe2)                                                             |
-| `poe2_currency_check`   | Look up a specific currency by name                                                           | [poe.ninja](https://poe.ninja/poe2)                                                             |
-| `poe2_item_price`       | Price check items across exchange and unique categories                                       | [poe.ninja](https://poe.ninja/poe2)                                                             |
-| `poe2_trade_search`     | Search live listings by slot, mods, level and chaos budget                                    | [Official trade site](https://www.pathofexile.com/trade2)                                       |
-| `poe2_trade_stats`      | Find mod wording and IDs for trade searches                                                   | [Official trade site](https://www.pathofexile.com/trade2)                                       |
-| `poe2_exchange_top`     | Most valuable items by exchange category                                                      | [poe.ninja](https://poe.ninja/poe2)                                                             |
-| `poe2_wiki_search`      | Search the PoE 2 community wiki                                                               | [poe2wiki.net](https://www.poe2wiki.net/)                                                       |
-| `poe2_wiki_page`        | Retrieve full wiki article content                                                            | [poe2wiki.net](https://www.poe2wiki.net/)                                                       |
-| `poe2_db_lookup`        | Datamined game data: gems, mods, items, translations                                          | [poe2db.tw](https://poe2db.tw/)                                                                 |
-| `poe2_gem_data`         | Exact skill and support gem numbers, hidden triggered skills, and support compatibility       | [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2)              |
-| `poe2_passive_planner`  | Nearest useful passives for a build, their cost, and what is safe to refund                   | [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2)              |
-| `poe2_affix_search`     | Which items can roll a modifier, and what an item can roll, with every tier                   | [RePoE](https://repoe-fork.github.io/poe2/) (saved locally)                                     |
-| `poe2_meta_builds`      | Ladder class distribution with percentages and trends                                         | [poe.ninja](https://poe.ninja/poe2)                                                             |
-| `poe2_log_summary`      | Parse local game logs: zones, sessions, player events                                         | Local logs                                                                                      |
-| `poe2_character`        | Look up any public character by account + name: gear with mods, skills, named passives, stats | [poe.ninja](https://poe.ninja/poe2) (PoB export)                                                |
-| `poe2_pob_decode`       | Decode builds from pobb.in, poe.ninja (pastes or character pages), or local files             | [pobb.in](https://pobb.in/) / [poe.ninja](https://poe.ninja/poe2/pob) / local                   |
-| `poe2_pob_local_builds` | List saved PoB2 builds from local filesystem                                                  | Local PoB2                                                                                      |
-| `poe2_pob_compare`      | Compare two builds (e.g. your character vs a ladder character): stats, gear, skills, passives | [pobb.in](https://pobb.in/) / [poe.ninja](https://poe.ninja/poe2/pob) / local                   |
-| `poe2_parse_item`       | Parse item clipboard text with enrichment (mod tiers, base stats, unique prices)              | Client-side + [RePoE](https://repoe-fork.github.io/poe2/) + [poe.ninja](https://poe.ninja/poe2) |
+| Tool                    | Description                                                                                     | Source                                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `poe2_currency_prices`  | Current exchange rates for all currencies                                                       | [poe.ninja](https://poe.ninja/poe2)                                                             |
+| `poe2_currency_check`   | Look up a specific currency by name                                                             | [poe.ninja](https://poe.ninja/poe2)                                                             |
+| `poe2_item_price`       | Price check items across exchange and unique categories                                         | [poe.ninja](https://poe.ninja/poe2)                                                             |
+| `poe2_trade_search`     | Search live listings by slot, mods, level and chaos budget                                      | [Official trade site](https://www.pathofexile.com/trade2)                                       |
+| `poe2_trade_stats`      | Find mod wording and IDs for trade searches                                                     | [Official trade site](https://www.pathofexile.com/trade2)                                       |
+| `poe2_exchange_top`     | Most valuable items by exchange category                                                        | [poe.ninja](https://poe.ninja/poe2)                                                             |
+| `poe2_wiki_search`      | Search the PoE 2 community wiki                                                                 | [poe2wiki.net](https://www.poe2wiki.net/)                                                       |
+| `poe2_wiki_page`        | Retrieve full wiki article content                                                              | [poe2wiki.net](https://www.poe2wiki.net/)                                                       |
+| `poe2_db_lookup`        | Datamined game data: gems, mods, items, translations                                            | [poe2db.tw](https://poe2db.tw/)                                                                 |
+| `poe2_gem_data`         | Exact skill and support gem numbers, hidden triggered skills, and support compatibility         | [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2)              |
+| `poe2_passive_planner`  | Nearest useful passives for a build, their cost, and what is safe to refund                     | [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2)              |
+| `poe2_affix_search`     | What a unique does, which items can roll a modifier, and what an item can roll, with every tier | [RePoE](https://repoe-fork.github.io/poe2/) + Path of Building (saved locally)                  |
+| `poe2_meta_builds`      | Ladder class distribution with percentages and trends                                           | [poe.ninja](https://poe.ninja/poe2)                                                             |
+| `poe2_log_summary`      | Parse local game logs: zones, sessions, player events                                           | Local logs                                                                                      |
+| `poe2_character`        | Look up any public character by account + name: gear with mods, skills, named passives, stats   | [poe.ninja](https://poe.ninja/poe2) (PoB export)                                                |
+| `poe2_pob_decode`       | Decode builds from pobb.in, poe.ninja (pastes or character pages), or local files               | [pobb.in](https://pobb.in/) / [poe.ninja](https://poe.ninja/poe2/pob) / local                   |
+| `poe2_pob_local_builds` | List saved PoB2 builds from local filesystem                                                    | Local PoB2                                                                                      |
+| `poe2_pob_compare`      | Compare two builds (e.g. your character vs a ladder character): stats, gear, skills, passives   | [pobb.in](https://pobb.in/) / [poe.ninja](https://poe.ninja/poe2/pob) / local                   |
+| `poe2_parse_item`       | Parse item clipboard text with enrichment (mod tiers, base stats, unique prices)                | Client-side + [RePoE](https://repoe-fork.github.io/poe2/) + [poe.ninja](https://poe.ninja/poe2) |
 
 ## Requirements
 
@@ -130,11 +130,11 @@ Prices from poe.ninja are saved in `mcp/.cache/prices` and reused for a day, als
 
 #### Saved Item Modifiers
 
-`poe2_affix_search` reads a SQLite file, `mcp/.cache/affixes.db`. It's built on first use from RePoE's game data. SQLite comes with Node.js, so there's nothing to install or run.
+`poe2_affix_search` reads a SQLite file, `mcp/.cache/affixes.db`. It's built on first use from RePoE's game data and Path of Building's list of uniques. SQLite comes with Node.js, so there's nothing to install or run.
 
 Modifiers change between patches. The file records when it was downloaded and from which game version, and every result shows both. To download it again after a patch, run `npm run affixes` or pass `refresh: true`. Results warn when the copy is more than two weeks old. Set the `POE2_AFFIX_DB` environment variable to keep the file somewhere else.
 
-It covers prefixes, suffixes, desecrated, Bloodmark and corrupted modifiers, and socketables. It doesn't cover essences, unique items or roll chances. The `meta` table holds the download details, and any SQLite viewer can open the file.
+It covers prefixes, suffixes, desecrated, Bloodmark and corrupted modifiers, socketables, and unique items with their current values. It doesn't cover essences, roll chances, unique tablets and relics, or a few uniques that Path of Building generates with code, such as Megalomaniac. The `meta` table holds the download details, and any SQLite viewer can open the file.
 
 ### Claude Code
 
@@ -431,6 +431,7 @@ mcp/
 │   │   ├── ninja.ts                # poe.ninja exchange & build APIs, current-league detection
 │   │   ├── prices.ts               # Saved poe.ninja prices (memory and disk)
 │   │   ├── affixes.ts              # Item modifier database (SQLite): download, build, search
+│   │   ├── uniqueMods.ts           # Unique item modifiers from Path of Building's lists
 │   │   ├── uniques.ts              # poe.ninja unique item pricing
 │   │   ├── character.ts            # Character lookup via poe.ninja PoB export
 │   │   ├── trade.ts                # Official trade site search, stat lookup, rate limiting

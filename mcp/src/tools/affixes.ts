@@ -3,9 +3,11 @@ import { z } from 'zod';
 import {
   AFFIX_STALE_MS,
   findAffixes,
+  MISSING_UNIQUES,
   type AffixInfo,
   type AffixResult,
   type AffixSearch,
+  type UniqueResult,
 } from '../services/api.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -62,9 +64,25 @@ function formatAffix(affix: AffixResult, allTiers: boolean, singleClass: boolean
   return lines;
 }
 
+/** Uniques such as jewels with a random affinity have dozens of possible modifiers. */
+const MAX_UNIQUE_MODS = 15;
+
+function formatUnique(unique: UniqueResult, showAll: boolean): string[] {
+  const mods = showAll ? unique.mods : unique.mods.slice(0, MAX_UNIQUE_MODS);
+  const lines = mods.map(({ text, implicit, variants }) => {
+    const only = variants.length > 3 ? `${variants.length} versions` : variants.join(' or ');
+    return `  - ${text}${implicit ? ' (implicit)' : ''}${only && ` [only: ${only}]`}`;
+  });
+  if (unique.mods.length > mods.length) {
+    lines.push(`  - ${unique.mods.length - mods.length} more. Search for this unique to see them.`);
+  }
+  const source = unique.source && `. ${unique.source}`;
+  return [`- **${unique.name}** (${unique.base}, ${unique.itemClass})${source}`, ...lines];
+}
+
 function formatSearch(search: AffixSearch, title: string, allTiers: boolean, limit: number) {
-  const lines = [`## Affixes: ${title}`, ...formatInfo(search.info), ''];
-  if (search.matched) lines.push(`Item: ${search.matched}`, '');
+  const lines = [`## Affixes: ${title}`, ...formatInfo(search.info)];
+  if (search.matched) lines.push(`Item: ${search.matched}`);
   const affixes = [...search.affixes].sort(
     (a, b) => SOURCES.indexOf(a.source) - SOURCES.indexOf(b.source) || a.type.localeCompare(b.type),
   );
@@ -72,11 +90,13 @@ function formatSearch(search: AffixSearch, title: string, allTiers: boolean, lim
   for (const affix of affixes.slice(0, limit)) {
     const type = affix.type === 'corrupted' ? '' : ` ${affix.type}`;
     const next = `### ${SOURCE_LABELS[affix.source]}${type}`;
-    if (next !== heading) lines.push(...(heading ? [''] : []), next);
+    if (next !== heading) lines.push('', next);
     heading = next;
     lines.push(...formatAffix(affix, allTiers, search.matched !== null));
   }
-  if (affixes.length === 0) lines.push('No modifiers match.');
+  const { augments, uniques } = search;
+  if (affixes.length + augments.length + uniques.length === 0)
+    lines.push('', 'No modifiers match.');
   if (affixes.length > limit) {
     lines.push('', `${affixes.length - limit} more not shown. Narrow the search or raise limit.`);
   }
@@ -88,9 +108,19 @@ function formatSearch(search: AffixSearch, title: string, allTiers: boolean, lim
       lines.push(`- ${search.augments.length - limit} more not shown`);
     }
   }
+
+  if (uniques.length > 0) {
+    const updated = search.info.uniquesUpdatedAt;
+    lines.push('', '### Unique items');
+    if (updated) lines.push(`*Path of Building last updated its uniques ${day(updated)}.*`);
+    const showAll = uniques.length === 1;
+    lines.push(...uniques.slice(0, limit).flatMap((unique) => formatUnique(unique, showAll)));
+    if (uniques.length > limit) lines.push(`- ${uniques.length - limit} more not shown`);
+  }
   lines.push(
     '',
-    '*Not covered: essences, unique items, and roll chances. The data only says what can roll.*',
+    '*Not covered: essences, roll chances, unique tablets and relics, and these uniques: ' +
+      `${MISSING_UNIQUES.join(', ')}.*`,
   );
   return lines.join('\n');
 }
@@ -101,18 +131,19 @@ export function registerAffixTools(server: McpServer): void {
     'poe2_affix_search',
     {
       title: 'PoE2 Affix Search',
-      description: `Search item modifiers (affixes): which items can roll one, or what an item can roll.
+      description: `Search item modifiers (affixes): which items can roll one, what an item can roll, or what a unique does.
 
-Covers prefixes and suffixes with every tier, desecrated, Bloodmark and corrupted modifiers, and
-runes and soul cores. Uses a local copy of the game data, so repeat searches are instant.
+Covers prefixes and suffixes with every tier, desecrated, Bloodmark and corrupted modifiers,
+runes and soul cores, and unique items with their current values. For prices use poe2_item_price. Uses a local copy of the game data, so repeat searches are instant.
 Modifiers change between patches: check the download date and game version in the result.
 
 Args:
   - text (string): Words the modifier must contain, e.g. "mana leech" or "mana per enemy killed"
-  - item (string): Base type ("Prismatic Ring") or item class ("Ring", "Two Hand Sword")
+  - item (string): Base type ("Prismatic Ring") , item class ("Ring", "Two Hand Sword")
+    or unique ("Blood Price")
   - item_level (number): Hide modifiers this item level can't roll
   - type (string): prefix, suffix or corrupted
-  - source (string): normal, desecrated, bloodmark or corrupted
+  - source (string): normal, desecrated, bloodmark, corrupted or unique
   - all_tiers (boolean): List every tier instead of only the best (default: false)
   - limit (number): Modifiers to show (default: 60)
   - refresh (boolean): Download the data again first, such as after a patch (default: false)
@@ -121,14 +152,16 @@ Give text, item, or both. Results can't tell how likely a modifier is.
 
 Examples:
   - "What can roll mana leech?" → text="mana leech"
+  - "Which unique helmets give life?" → text="maximum life", item="Helmet", source="unique"
+  - "What does Blood Price do?" → item="Blood Price"
   - "What suffixes can my level 81 ring get?" → item="Amethyst Ring", item_level=81, type="suffix"`,
       inputSchema: {
         text: z.string().trim().min(1).optional().describe('Words the modifier must contain'),
-        item: z.string().trim().min(1).optional().describe('Base type or item class'),
+        item: z.string().trim().min(1).optional().describe('Base type, item class or unique'),
         item_level: z.number().int().min(1).max(100).optional().describe('Item level'),
         type: z.enum(['prefix', 'suffix', 'corrupted']).optional().describe('Kind of modifier'),
         source: z
-          .enum(['normal', 'desecrated', 'bloodmark', 'corrupted'])
+          .enum(['normal', 'desecrated', 'bloodmark', 'corrupted', 'unique'])
           .optional()
           .describe('How the modifier is added'),
         all_tiers: z.boolean().default(false).describe('List every tier'),

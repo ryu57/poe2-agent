@@ -1,5 +1,6 @@
 /**
- * Local database of item modifiers (affixes), built from the game data RePoE publishes.
+ * Local database of item modifiers (affixes), built from the game data RePoE publishes, and of unique
+ * items, built from Path of Building's lists.
  *
  * It answers "which items can roll X?" and "what can this item roll?" without downloading anything.
  * Modifiers change between patches, so the file records when it was downloaded and from which game
@@ -15,12 +16,19 @@ import path from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { USER_AGENT } from './http.js';
+import {
+  parseUniques,
+  POB_UNIQUES_COMMITS_URL,
+  POB_UNIQUES_URL,
+  UNIQUE_FILES,
+  type UniqueMod,
+} from './uniqueMods.js';
 
 const REPOE_BASE = 'https://repoe-fork.github.io/poe2';
 const DOWNLOAD_TIMEOUT_MS = 60 * 1000;
 
 /** Raise when the tables change, so an old file is rebuilt instead of failing. */
-const SCHEMA_VERSION = '1';
+const SCHEMA_VERSION = '2';
 
 /** After this long, results warn that a patch may have changed the data. */
 export const AFFIX_STALE_MS = 14 * 24 * 60 * 60 * 1000;
@@ -55,11 +63,15 @@ interface RawAugment {
   type_name?: string;
 }
 
-/** The parts of RePoE's data the database is built from. */
+/** The data the database is built from. */
 export interface AffixData {
   mods: Record<string, RawMod>;
   bases: Record<string, RawBase>;
   augments: Record<string, RawAugment>;
+  /** Text of PoB's unique item files. */
+  uniqueFiles: string[];
+  /** When PoB last changed its unique items, if known. */
+  uniquesUpdatedAt: number | null;
   /** When RePoE last updated its files, if it says so. */
   sourceUpdatedAt: number | null;
   /** Game version the data was taken from, if known. */
@@ -71,8 +83,10 @@ export interface AffixInfo {
   downloadedAt: number;
   sourceUpdatedAt: number | null;
   gameVersion: string | null;
+  uniquesUpdatedAt: number | null;
   mods: number;
   bases: number;
+  uniques: number;
 }
 
 /** One strength of a modifier. */
@@ -100,14 +114,23 @@ export interface AugmentResult {
   level: number;
 }
 
+/** A unique item with the modifiers that matched the search. */
+export interface UniqueResult {
+  name: string;
+  base: string;
+  itemClass: string;
+  source: string;
+  mods: UniqueMod[];
+}
+
 export interface AffixQuery {
   /** Words the modifier text must all contain. */
   text?: string;
-  /** Base type ("Prismatic Ring") or item class ("Ring"). */
+  /** Base type ("Prismatic Ring"), item class ("Ring") or unique item ("Blood Price"). */
   item?: string;
   itemLevel?: number;
   type?: AffixType;
-  source?: AffixSource;
+  source?: AffixSource | 'unique';
 }
 
 export interface AffixSearch {
@@ -116,6 +139,7 @@ export interface AffixSearch {
   matched: string | null;
   affixes: AffixResult[];
   augments: AugmentResult[];
+  uniques: UniqueResult[];
 }
 
 // ─── Building ─────────────────────────────────────────────────────────
@@ -181,10 +205,42 @@ const SCHEMA = `
     name TEXT NOT NULL, kind TEXT NOT NULL, slot TEXT NOT NULL, text TEXT NOT NULL,
     level INTEGER NOT NULL
   );
+  CREATE TABLE unique_item (
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL, base TEXT NOT NULL, item_class TEXT NOT NULL,
+    source TEXT NOT NULL
+  );
+  CREATE TABLE unique_mod (
+    unique_id INTEGER NOT NULL REFERENCES unique_item(id), text TEXT NOT NULL,
+    implicit INTEGER NOT NULL, variants TEXT NOT NULL
+  );
+  CREATE INDEX unique_name ON unique_item(name COLLATE NOCASE);
+  CREATE INDEX unique_mod_item ON unique_mod(unique_id);
   CREATE INDEX base_name ON base(name COLLATE NOCASE);
   CREATE INDEX base_tag_set ON base(tag_set_id);
   CREATE INDEX roll_tag_set ON roll(tag_set_id);
 `;
+
+/** Add the unique items, and return how many there are. */
+function fillUniques(db: DatabaseSync, data: AffixData): number {
+  const classes = new Map<string, string>();
+  for (const base of Object.values(data.bases)) {
+    if (!ITEM_DOMAINS.has(base.domain)) continue;
+    classes.set(base.name, CLASS_NAMES[base.item_class] ?? base.item_class);
+  }
+  const addItem = db.prepare('INSERT INTO unique_item VALUES (?, ?, ?, ?, ?)');
+  const addMod = db.prepare('INSERT INTO unique_mod VALUES (?, ?, ?, ?)');
+  let id = 0;
+  for (const file of data.uniqueFiles) {
+    for (const item of parseUniques(file, (name) => classes.has(name))) {
+      const itemClass = classes.get(item.bases[0] ?? '') ?? 'Unknown';
+      addItem.run(++id, item.name, item.bases.join(' / '), itemClass, item.source);
+      for (const mod of item.mods) {
+        addMod.run(id, mod.text, mod.implicit ? 1 : 0, JSON.stringify(mod.variants));
+      }
+    }
+  }
+  return id;
+}
 
 function fillDatabase(db: DatabaseSync, data: AffixData, downloadedAt: number): void {
   db.exec(SCHEMA);
@@ -240,19 +296,28 @@ function fillDatabase(db: DatabaseSync, data: AffixData, downloadedAt: number): 
     }
   }
 
+  const uniques = fillUniques(db, data);
+
   if (mods === 0 || bases === 0) {
     throw new Error('The downloaded data has no usable modifiers. Its format may have changed.');
   }
+  if (uniques === 0) {
+    throw new Error('The downloaded data has no unique items. Its format may have changed.');
+  }
 
   const addMeta = db.prepare('INSERT INTO meta VALUES (?, ?)');
+  const date = (time: number | null) => (time ? new Date(time).toISOString() : '');
   const meta = {
     schema: SCHEMA_VERSION,
     downloaded_at: new Date(downloadedAt).toISOString(),
     source: REPOE_BASE,
-    source_updated_at: data.sourceUpdatedAt ? new Date(data.sourceUpdatedAt).toISOString() : '',
+    source_updated_at: date(data.sourceUpdatedAt),
+    uniques_source: POB_UNIQUES_URL,
+    uniques_updated_at: date(data.uniquesUpdatedAt),
     game_version: data.gameVersion ?? '',
     mods: String(mods),
     bases: String(bases),
+    uniques: String(uniques),
   };
   for (const [key, value] of Object.entries(meta)) addMeta.run(key, value);
   db.exec('COMMIT');
@@ -295,20 +360,31 @@ export async function writeAffixDb(
   return withDatabase(file, readInfo);
 }
 
-async function download(file: string): Promise<Response> {
-  const response = await fetch(`${REPOE_BASE}/${file}`, {
+async function download(url: string): Promise<Response> {
+  const response = await fetch(url, {
     headers: { 'User-Agent': USER_AGENT },
     signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
   });
-  if (!response.ok) throw new Error(`HTTP ${response.status} from ${REPOE_BASE}/${file}`);
+  if (!response.ok) throw new Error(`HTTP ${response.status} from ${url}`);
   return response;
 }
 
 /** RePoE's index page names the game version. It's only shown to the player, so it may be missing. */
 async function downloadGameVersion(): Promise<string | null> {
   try {
-    const page = await (await download('')).text();
+    const page = await (await download(`${REPOE_BASE}/`)).text();
     return page.match(/version (\d+(?:\.\d+)+)/i)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** When PoB last changed its unique items. Also only shown to the player. */
+async function downloadUniquesDate(): Promise<number | null> {
+  try {
+    const commits = await (await download(POB_UNIQUES_COMMITS_URL)).text();
+    const time = Date.parse(commits.match(/"date":\s*"([^"]+)"/)?.[1] ?? '');
+    return Number.isNaN(time) ? null : time;
   } catch {
     return null;
   }
@@ -316,17 +392,23 @@ async function downloadGameVersion(): Promise<string | null> {
 
 /** Download everything the database needs. */
 export async function downloadAffixData(): Promise<AffixData> {
-  const [mods, bases, augments, gameVersion] = await Promise.all([
-    download('mods.min.json'),
-    download('base_items.min.json'),
-    download('augments.min.json'),
+  const [mods, bases, augments, gameVersion, uniquesUpdatedAt, uniqueFiles] = await Promise.all([
+    download(`${REPOE_BASE}/mods.min.json`),
+    download(`${REPOE_BASE}/base_items.min.json`),
+    download(`${REPOE_BASE}/augments.min.json`),
     downloadGameVersion(),
+    downloadUniquesDate(),
+    Promise.all(
+      UNIQUE_FILES.map(async (file) => (await download(`${POB_UNIQUES_URL}/${file}.lua`)).text()),
+    ),
   ]);
   const updated = Date.parse(mods.headers.get('last-modified') ?? '');
   return {
     mods: (await mods.json()) as AffixData['mods'],
     bases: (await bases.json()) as AffixData['bases'],
     augments: (await augments.json()) as AffixData['augments'],
+    uniqueFiles,
+    uniquesUpdatedAt,
     sourceUpdatedAt: Number.isNaN(updated) ? null : updated,
     gameVersion,
   };
@@ -364,13 +446,15 @@ function readMeta(db: DatabaseSync): Map<string, string> {
 function readInfo(db: DatabaseSync): AffixInfo {
   const meta = readMeta(db);
   const time = (key: string) => Date.parse(meta.get(key) ?? '');
-  const sourceUpdatedAt = time('source_updated_at');
+  const optionalTime = (key: string) => (meta.get(key) ? time(key) : null);
   return {
     downloadedAt: time('downloaded_at'),
-    sourceUpdatedAt: Number.isNaN(sourceUpdatedAt) ? null : sourceUpdatedAt,
+    sourceUpdatedAt: optionalTime('source_updated_at'),
     gameVersion: meta.get('game_version') || null,
+    uniquesUpdatedAt: optionalTime('uniques_updated_at'),
     mods: Number(meta.get('mods')),
     bases: Number(meta.get('bases')),
+    uniques: Number(meta.get('uniques')),
   };
 }
 
@@ -386,9 +470,11 @@ async function isUsable(file: string): Promise<boolean> {
 interface MatchedItem {
   label: string;
   tagSets: number[];
+  /** Which column of the unique items this matches, and its value. */
+  uniques: { column: 'name' | 'base' | 'item_class'; value: string };
 }
 
-/** Resolve a base type or item class to the tag sets it covers. */
+/** Resolve a base type, item class or unique item to what it covers. */
 function matchItem(db: DatabaseSync, item: string): MatchedItem {
   const bases = db
     .prepare(
@@ -397,9 +483,11 @@ function matchItem(db: DatabaseSync, item: string): MatchedItem {
     )
     .all(item);
   if (bases.length > 0) {
+    const name = String(bases[0]!['name']);
     return {
-      label: `${String(bases[0]!['name'])} (${String(bases[0]!['item_class'])})`,
+      label: `${name} (${String(bases[0]!['item_class'])})`,
       tagSets: bases.map((row) => Number(row['id'])),
+      uniques: { column: 'base', value: name },
     };
   }
 
@@ -408,21 +496,32 @@ function matchItem(db: DatabaseSync, item: string): MatchedItem {
   const sets = db.prepare('SELECT id, item_class FROM tag_set').all();
   const matching = sets.filter((row) => singular(String(row['item_class'])) === singular(item));
   if (matching.length > 0) {
+    const itemClass = String(matching[0]!['item_class']);
     return {
-      label: `any ${String(matching[0]!['item_class'])}`,
+      label: `any ${itemClass}`,
       tagSets: matching.map((row) => Number(row['id'])),
+      uniques: { column: 'item_class', value: itemClass },
     };
   }
 
+  const unique = db.prepare('SELECT name FROM unique_item WHERE name = ? COLLATE NOCASE').get(item);
+  if (unique) {
+    const name = String(unique['name']);
+    return { label: `${name} (unique)`, tagSets: [], uniques: { column: 'name', value: name } };
+  }
+
   const similar = db
-    .prepare('SELECT DISTINCT name FROM base WHERE instr(lower(name), lower(?)) > 0 LIMIT 8')
+    .prepare(
+      `SELECT name FROM base WHERE instr(lower(name), lower(?1)) > 0
+       UNION SELECT name FROM unique_item WHERE instr(lower(name), lower(?1)) > 0 LIMIT 8`,
+    )
     .all(item)
     .map((row) => String(row['name']));
   const classes = [...new Set(sets.map((row) => String(row['item_class'])))].sort();
   throw new Error(
-    `No base type or item class named "${item}". Use the base type, not the item's own name. ` +
+    `No base type, item class or unique named "${item}". For a rare item, use its base type. ` +
       (similar.length > 0
-        ? `Similar base types: ${similar.join(', ')}.`
+        ? `Similar names: ${similar.join(', ')}.`
         : `Item classes: ${classes.join(', ')}.`),
   );
 }
@@ -550,6 +649,51 @@ function searchAugments(db: DatabaseSync, words: string[]): AugmentResult[] {
     }));
 }
 
+function searchUniques(
+  db: DatabaseSync,
+  words: string[],
+  item: MatchedItem | null,
+): UniqueResult[] {
+  const where = words.map(() => hasWord('m.text'));
+  const params: SQLInputValue[] = [...words];
+  if (item) {
+    where.push(
+      item.uniques.column === 'base'
+        ? "instr(' / ' || u.base || ' / ', ' / ' || ? || ' / ') > 0" // Some have several bases
+        : `u.${item.uniques.column} = ?`,
+    );
+    params.push(item.uniques.value);
+  }
+  const rows = db
+    .prepare(
+      `SELECT u.*, m.text, m.implicit, m.variants
+       FROM unique_item u LEFT JOIN unique_mod m ON m.unique_id = u.id
+       ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
+       ORDER BY u.item_class, u.name, u.id, m.rowid`,
+    )
+    .all(...params);
+
+  const results = new Map<number, UniqueResult>();
+  for (const row of rows) {
+    const id = Number(row['id']);
+    const result = results.get(id) ?? {
+      name: String(row['name']),
+      base: String(row['base']),
+      itemClass: String(row['item_class']),
+      source: String(row['source']),
+      mods: [],
+    };
+    results.set(id, result);
+    if (row['text'] === null) continue; // Tabula Rasa has no modifiers
+    result.mods.push({
+      text: String(row['text']),
+      implicit: row['implicit'] === 1,
+      variants: JSON.parse(String(row['variants'])) as string[],
+    });
+  }
+  return [...results.values()];
+}
+
 /**
  * Search the affix database. It's built first when it doesn't exist yet.
  * @param query - What to look for. Give `text`, `item`, or both.
@@ -566,11 +710,16 @@ export async function findAffixes(
   const words = (query.text ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   return withDatabase(file, (db) => {
     const item = query.item ? matchItem(db, query.item) : null;
+    // Prefix, suffix and source filters are about modifiers that roll, which rules the others out
+    const rollsOnly = query.type !== undefined || query.source !== undefined;
+    const named = item?.uniques.column === 'name';
+    const withUniques = query.source === 'unique' || (!rollsOnly && (words.length > 0 || named));
     return {
       info: readInfo(db),
       matched: item?.label ?? null,
-      affixes: searchAffixes(db, query, words, item),
-      augments: searchAugments(db, words),
+      affixes: query.source === 'unique' || named ? [] : searchAffixes(db, query, words, item),
+      augments: rollsOnly || named ? [] : searchAugments(db, words),
+      uniques: withUniques ? searchUniques(db, words, item) : [],
     };
   });
 }
