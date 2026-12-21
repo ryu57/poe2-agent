@@ -42,7 +42,8 @@ result, because a patch can change what rolls. If there was one since, pass `ref
 - Sort the families into **good**, **usable** and **useless** for this build. An item can't have two
   modifiers from the same family, so leave out the ones it already has.
 - Essences aren't in the data. The common ones are in [currencies.md](currencies.md), the rest on the wiki.
-- The data has no real weights. Give odds as "if every family were equally likely", never as fact.
+- With an item, results include estimated odds. Pass `min_modifier_level` for Greater and Perfect orbs. [odds.md](odds.md) explains
+  them, what needs item level 82 and which magic items sell. Always call odds estimates.
 
 ## 4. Take the cheapest safe step first
 

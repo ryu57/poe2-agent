@@ -47,6 +47,7 @@ finding one top tier on an item level 82 base.
 - **Leave a slot open for the bone.** On a full item it removes a random modifier first.
 - Body armour, helmets, gloves and boots have no desecrated-only prefixes, so desecrate a suffix there.
 - Reveal the choices at the Well of Souls.
+- Exclusive ones can't come from Chaos or Exalted Orbs. A Chaos Orb can remove a desecrated one.
 - The Altered Collarbone has a chance for "otherworldly" modifiers.
 
 ## Swapping or removing a modifier (can hurt the item)
@@ -84,6 +85,8 @@ Reforging Bench. Each mark becomes a random fractured modifier on the same side.
   are medium, Komaki high. Prices are on poe.ninja under Forgemarks. Ignore trade site listings far below that: they're
   usually bait.
 - **Best use: a good item with 1 or 2 useless modifiers**, worth clearly more than the mark, because the result is random. Never mark a modifier the player would miss.
+- Forgemark results are **ordinary** modifiers. Only Bloodvials add exclusive ones.
+- The wiki says marking a desecrated modifier and reforging lets the item be desecrated again.
 - An item can be reforged once, and not if it already has a fractured modifier. Mark everything unwanted first.
 - Upgrading marks keep the modifier and raise it one tier. They're for the campaign.
 - They work on **prefixes and suffixes**: the item text says "a modifier of your choice", and poe2crafting.com agrees. The
@@ -115,6 +118,16 @@ what's needed. **Sinistral** means prefix and **Dextral** means suffix.
 | the Blessed                          | Divine Orb                | Only the implicit needs a better value                                              | medium            |
 | Sanctification                       | Divine Orb                | The very last step: multiplies each modifier by 0.78 to 1.22, then no more crafting | high              |
 | Chance, the Ancients                 | Orb of Chance             | Chance protects the item. The Ancients gives a random unique of the same item class | very high, medium |
+
+**How Whittling chooses:** it removes the modifier with the lowest **modifier level**, the item level that tier needs. Neither the
+tier number nor how good it is matters. The new modifier is still random.
+
+- Tier 1 life on a ring is level 54 and +2 Melee Skills on gloves is 41, so a junk modifier of level 60 outlasts both.
+- An **unrevealed** desecrated modifier counts as level 1, so it goes first. Reveal it before using Whittling if you want it.
+  The wiki says this, but one guide says nobody has confirmed it for 1.0.
+- With the omen active, hover over the item to see what would go. Players have reported wrong highlights.
+- With Sinistral or Dextral Erasure active too, players say it takes the lowest level on that side only.
+- The new modifier can have the lowest level next time, so check again before each orb.
 
 No longer obtainable, though older guides use them: Alchemy, Coronation, Greater Annulment, Corruption, and the four Chaotic
 omens for waystones. The Homogenising omens aren't traded either.

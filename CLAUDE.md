@@ -37,8 +37,8 @@ made the answer better or faster.
   or the same steps keep repeating. Facts needed every session go here, workflows go in a skill, and
   code-only guidance goes in a rule with `paths`. Show the exact wording, say why, and edit once they
   agree.
-- **Add to `build-ideas` and `game-mechanics` without asking** when a new combination or a surprising
-  mechanic comes up. Give the source and say in one line what was added.
+- **Add to `build-ideas`, `game-mechanics` and `craft-item` without asking** when a new combination, a surprising
+  mechanic or a useful crafting fact comes up. Give the source and say in one line what was added.
 - **Update the build file without asking** when the player states a fact about a build or a fresh
   import shows one: new gear, gems, supports, passives, preferences. Say in one line what changed.
 - Replace outdated lines instead of adding contradicting ones. Keep both files short.

@@ -15,7 +15,7 @@ Based on 1.0 guides, checked on 2026-12-21. [currencies.md](currencies.md) says 
    real cost of the step includes the item.
 
 **Expected cost** is the price of one try divided by the chance of success. A 1 chaos step that works 1 time in 5 costs
-about 5 chaos. The data doesn't have real chances, so call it an estimate.
+about 5 chaos. Chances are community estimates: see [odds.md](odds.md).
 
 ## Which tool for which problem
 
@@ -86,3 +86,15 @@ Older guides mention tricks that no longer work in 1.0: filling the fourth modif
 Fracturing Orb, removing Essence of the Breach to keep its quality, and the Recombinator.
 
 https://poe2crafting.com has a free simulator for testing a plan.
+
+## Flipping: trading without crafting
+
+- **Exchange spread:** place an order to buy a stackable item below the going rate, then one to sell it above. Hold Alt over the
+  market ratio to see competing orders. Pick items with many trades, and test with a small order.
+- **Bulk premium:** buy with Exalted Orbs, sell a large stack for Divine Orbs. Slower.
+- **Gear:** buy underpriced items on the trade site and relist them. Only for players who know the prices well.
+- Every exchange order costs gold, and cancelling doesn't refund it. There are 10 order slots.
+- Don't trust a rate backed by a single order.
+
+Sources: https://maxroll.gg/poe2/resources/flipping-with-the-currency-exchange and
+https://raiddex.com/en/path-of-exile-2/guides/currency-exchange
