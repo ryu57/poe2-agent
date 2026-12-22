@@ -41,6 +41,9 @@ made the answer better or faster.
   agree.
 - **Add to `build-ideas`, `game-mechanics` and `craft-item` without asking** when a new combination, a surprising
   mechanic or a useful crafting fact comes up. Give the source and say in one line what was added.
+- **Add to `mcp/data/keyword-relations.json` without asking** when a search missed something because of
+  wording (a variant such as "used a Life Flask Recently") or because two mechanics turned out to work
+  together (Overflow and Runic Ward). Run its tests, and say in one line what was added.
 - **Update the build file without asking** when the player states a fact about a build or a fresh
   import shows one: new gear, gems, supports, passives, preferences. Say in one line what changed.
 - Replace outdated lines instead of adding contradicting ones. Keep both files short.

@@ -174,8 +174,17 @@ Perfect and special ones work on a **rare** item:
 - Celestial: accuracy and 5-8% critical hit chance on a weapon, or mana and +1 Spell Skills on a wand or staff.
 
 **Liquid emotions** do the same for rare jewels, and the result depends on the jewel's colour. The "Ancient" ones are for
-Time-Lost jewels. Potent Liquid Ferocity makes the other side 40-60% stronger. Potent Liquid Contempt allows one more
+Time-Lost jewels only, drop only with the Atlas passive "I know your childhood fears...", and can't be combined
+up a tier or used to instill. Potent Liquid Ferocity makes the other side 40-60% stronger. Potent Liquid Contempt allows one more
 modifier on the other side.
+
+**Instilling amulets**: three liquid emotions at the Decanter of Madness (the Withered Hollow) enchant an amulet with a
+notable passive, as if allocated. One per amulet (Distorted and Twisted Amulets come with two); instilling again
+replaces it. Not on corrupted, mirrored or sanctified amulets, and Ancient emotions don't count. Hold Alt on a
+notable to see its recipe. Three emotions of one type combine into the next tier at the Forgemaster's Bench. A notable
+far away on the tree is the best value, since the instill also saves the path. Some notables exist only as instills,
+such as Augmented Flesh (2 skill slots). Prices 2026-12-21: Ire, Guilt, Greed under 0.3 chaos; Envy, Paranoia under 1;
+Disgust 2; Despair 6; Fear 20; Suffering 61; Isolation 205; Potent Contempt 4, Melancholy 2, Ferocity 42.
 
 ## Quality, sockets and values
 

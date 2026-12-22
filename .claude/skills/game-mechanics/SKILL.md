@@ -60,6 +60,16 @@ entry. Tell the player in one line. Facts about one player's build go in the bui
 - Rage: 1% more attack damage per point, 30 maximum by default. All "Rage on hit" shares one gain every
   0.5 seconds, so a second source adds little. It drains after 4 seconds without gaining any. [wiki]
 - Some parts of a skill can't shock even when the main hit can. Check each part. [data]
+- **Shock chance** is 25% for each 100% of the enemy's ailment threshold the hit deals, after resistance,
+  then multiplied by chance modifiers such as Charged Slash's 325% more. So bigger hits and penetration shock
+  more often. Shock makes the enemy take 20% increased damage for 8 seconds, and doesn't stack. [wiki]
+- **Penetration** can't lower a resistance below 0, so it does nothing against monsters with 0%. Exposure
+  (-30%) and curses can go below 0, but exposure is 50% weaker on unique enemies. [wiki]
+- No support gives lightning penetration alone in 1.0. Elemental Penetration gives 30% to all three. [data]
+- Path of Building assumes 0% elemental resistance for normal monsters, 30% for map bosses and 50% for
+  pinnacle bosses. [data]
+- Elemental Focus stops a skill inflicting elemental ailments. That includes shock, which Shock and Awe
+  needs to build Glory. [data]
 
 ## Empowered and boosted attacks
 
@@ -76,6 +86,12 @@ entry. Tell the player in one line. Facts about one player's build go in the bui
 - Armour reduces a hit by armour ÷ (armour + 10 × hit), up to 90%. It's strong against many small hits and
   weak against one big one. [wiki]
 - It does nothing against damage over time, including Bleeding. [wiki]
+- A life flask that recovers over time can't be used at full life, and its effect ends when life is full.
+  Overflowing life (Abundance) counts as full. Instant Recovery flasks are a reported exception, not confirmed
+  in 1.0. Olroth's Resolve has no instant recovery in 1.0 (it turns Runic Ward into Guard). [wiki, forum, data]
+- Meginord's Girdle's "Rage when any Life Flask effect ends": a normal flask whose effect is cut short because life
+  filled up gave no Rage in a test, while Blood of the Warrior ("Effect is not removed when Unreserved Life is
+  Filled") gave it every time. Probably "removed" doesn't count as "ends". Not confirmed as intended. [player, data]
 - Only the strongest leech works at a time, for 1 second each, and it stops at full life. So one big hit
   leeches better than many small ones. [wiki]
 - Leech counts the damage type after conversion. [wiki]
@@ -84,12 +100,31 @@ entry. Tell the player in one line. Facts about one player's build go in the bui
   close or leave the circle. Sword Slash costs no mana, so it still works. [wiki, data]
 - **Berserk** costs 0.1% of maximum life per Rage each second while Rage isn't dropping: 44 Rage is 4.4% a second. [data]
 
+## Sword base bonuses
+
+- **Bejewelled** (Ornate Longsword and others): one jewel socket, but **no rune sockets**. Compare its damage without runes. [wiki]
+- **Purifies on Killing Blow** (Holy and Regalia Longsword): undead and demons killed explode for 10% of their maximum life as lightning.
+  Nothing can consume the corpse. [wiki]
+- Sources: https://www.poe2wiki.net/wiki/Ornate_Longsword, https://www.poe2wiki.net/wiki/Holy_Longsword
+
 ## Defence keywords
 
 - **Iron Reflexes** turns flat evasion into armour, so "increased Evasion" does nothing, including the
   "Evasion while Surrounded" passives. Only flat evasion and increased armour count.
 - **Surrounded** means at least 5 enemies within 3 metres. "Increased Surrounded Area of Effect" widens that circle.
-- Sources: https://www.poe2wiki.net/wiki/Iron_Reflexes, https://www.poe2wiki.net/wiki/Surrounded
+- **Guard** absorbs hit damage after mitigation until used up, up to 200% of maximum life. A smaller new Guard
+  extends the current one instead of replacing it. [wiki]
+- **Runic Ward** is a pool after life: damage that would take life below 1 comes from Ward instead (energy
+  shield in reverse). It regenerates 5% a second and pays for Kalguuran skills. Animus Exchange (4 second
+  cooldown, 101 mana) turns up to 800 life into 70% as overflowing Ward. [wiki, data]
+- Overflow (any stat) can go at most 50% above that stat's maximum (in-game keyword), so Ward caps at 150%. With 0 maximum, Animus Exchange shows no Ward and does
+  nothing useful (tested 2026-12-22: 169 maximum went to 254). Runeforging armour adds Ward to it but lowers
+  its armour and evasion. [player, vaal.tools]
+- **Armour Break**: Fully Broken Armour makes enemies take 25% increased physical damage for 15 seconds. 1.0
+  removed armour break from the passive tree, so it comes from supports (Armour Break II, Shattering Parry,
+  Breaking Pin, Rending Apex) and some skills. Breaking is tripled against normal monsters. [wiki, data]
+- Sources: https://www.poe2wiki.net/wiki/Iron_Reflexes, https://www.poe2wiki.net/wiki/Surrounded,
+  https://www.poe2wiki.net/wiki/Guard, https://www.poe2wiki.net/wiki/Armour_Break
 
 ## Atlas content
 

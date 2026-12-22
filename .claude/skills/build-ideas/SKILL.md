@@ -64,6 +64,44 @@ of attacks is empowered.
 - **Subjugation** on War Banner adds 2% Elemental Exposure per 1,000 armour, up to 50%. Strong for
   high-armour elemental builds. Costs 10 Spirit.
 - **Evidence**: Shock and Awe 7 of 7, War Banner 5 of 7, Subjugation on 4 of those 5.
+- **Craving Slaughter**: +15 maximum Rage if you used a Glory skill in the past 20 seconds. Far on the tree (13
+  points for a Master at Arms), but an instill costs about 27 chaos (Ire, Despair, Fear). With Berserk it is worth
+  about 15% more attack damage at 44 base Rage. [data, poe2db]
+- **Glory sources** (1.0): Glorious Carnage (1 per kill, one skill), Weapon Mastery: Ruin (1 per kill), sword and
+  mace suffix "2 Glory when you kill an enemy" (modifier level 75), Glorious Anticipation (1 every 2 seconds per
+  rare or unique in Presence), For Honour (1 per Boosted Skill), Meginord's Girdle (10 a second after a life flask),
+  Fury of the King talisman, Daresso's Defiance (1 when hit). Rune of Renown (gloves), Caged Mammoth and a desecrated
+  helmet suffix raise generation. A 0.5 second cooldown per enemy applies. [data, wiki]
+- **Meginord's Girdle with overflowing life** (Abundance): you must drop below full to press the flask. Ways to
+  lose life: Lifetap on a main skill that leeches little, Atziri's Impatience (25% of life and mana per cooldown
+  skill), Uhtred's Chalice (5% life a second without Runic Ward), the mana flask prefix "Removes 15% of Mana
+  Recovered from Life", Berserk without Vitality II. [data]
+- **Animus Exchange + Olroth's Resolve**: Animus Exchange sacrifices up to 800 life for 70% as overflowing Runic
+  Ward (4 second cooldown). That drops you below full for the life flask, and Olroth's Resolve turns 50% of the Ward
+  into twice as much Guard for 10 seconds when its effect ends. Uhtred's Chalice drains only without Ward, so don't
+  pair them. [data]
+- **More skill slots**: Unset Ring (+1, white ones cost a transmute) or the instill-only Augmented Flesh (+2:
+  Contempt, Suffering, Suffering; ancient emotions don't work for instilling). [data, poe2db]
+- **Lineage supports for melee** (prices 2026-12-21): Daresso's Passion (Banner needs 50% less Glory, under 1
+  chaos), Rakiata's Flow (inverts elemental resistance: big against bosses, nothing against 0% monsters, bad with
+  exposure; about 556 chaos), Atalui's Bloodletting (mana cost to life cost, 2% extra physical per 20 life cost up to
+  40%; about 950), Rigwald's Ferocity (set 1: 30% attack speed, 15% less damage; set 2: 30% more damage, 10% less
+  speed; about 957), Meginord's Pride (20% more damage but a 30 Glory requirement; poor on spammed skills). Uhtred's
+  Omen and Augury give only +2 levels. [data, poe.ninja]
+- **Life flask synergies** (1.0): Uhtred's Rite (Lineage, about 2 chaos) gives cooldown skills 20% more damage if a
+  Life Flask was used in the past 8 seconds; it works on Rain of Blades and its Falling Blades, and on Forge of the
+  Molten One's eruptions (not its flares). Blood of the Warrior holds Rage and gives Rage when hit, which suits
+  Craving Slaughter and Meginord's Girdle. Life Bounty (support) gives more flask charges on kill. Little else in
+  1.0 keys off an active life flask. [data, poe.ninja]
+- **Small Ward for Animus Exchange**: a Runeforged armour piece (or Warding Rune of Heart in body armour) gives a
+  small maximum Ward. Animus Exchange then fills it to 150%. With about 250 Ward, Rain of Blades costs 59 plus 27
+  per Falling Blade, so about 7 blades per buff, plus one more Animus Exchange refill during it. [player, data]
+- **Runic Ward skills for melee** (1.0): Rain of Blades (blades fall on enemies hit by your projectile attacks),
+  Refutation (spend all Ward to block every blockable hit for a short time), Runeforged Blades support (consume
+  Fully Broken Armour for a projectile nova), Concussive Runes support (shockwave on Heavy Stun), Runic Infusion
+  support (Ward cost, added physical), Detonate Living (cull explosion), Remnants of Kalguur (Ward on kill).
+  Sources of Ward: Animus Exchange, Remnants of Kalguur. Unset Rings with life and two resistances cost about
+  1 chaos and aren't in demand. [data, trade 2026-12-22]
 
 ## Buried Blades near you
 

@@ -66,13 +66,24 @@ Damage:
 
 - Start with what to buy, then a short table: item, price and gain for each main skill.
 - Say when the cheap fix wins, or when saving is better.
-- Give each item its own link. Links open a search and not one item, so search again with minimums just
-  below the item's important mods, until it's the first or second result. Set the minimums so the next
-  results also fit the build, because cheap items often sell within the hour. Copy the URL exactly, and
-  give the item's name, price and those minimums.
-- Listings sell quickly, so give the stats to look for as a fallback.
 - Hand-made numbers are estimates. Say so, and say what they leave out.
-- Never retype a trade link. Have a script write links to a page in `reports/`, and check that each one
-  decodes.
+
+### Links
+
+Every item you recommend gets its own link, in this format:
+
+```
+**[Item name, Base type](URL)**: price, listed YYYY-MM-DD
+If it's sold, look for: minimum stats
+```
+
+- A trade link opens a search, not one item. Run a separate search for each item, with minimums just
+  below its important mods, until it is the first or second result. A search that finds dozens of items
+  is not that item's link.
+- Set those minimums from what the build needs, so the next results also fit if the item sells.
+- Copy the URL from the tool result exactly. Never retype or shorten it.
+- In tables, link the item's name the same way. A wide search for comparison goes on its own line, labelled
+  "Wider search".
+- In reports, have a script write the links to the page, and check that each one decodes.
 
 When the player decides or buys something, update the build file.
