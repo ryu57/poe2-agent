@@ -25,8 +25,10 @@ friend's. Then read that character's file and ignore the main character's stats,
   - `assess-build`: review a whole character.
   - `write-report`: turn a review into an HTML report to send, with prices and links.
   - `update-build`: refresh the build file from a pasted code or link.
+  - `review-repo`: review the repo's quality: architecture, redundancy, unsupported facts, data drift.
 - `.claude/rules/mcp-server.md`: coding rules, loaded only for files in `mcp/`.
 - `.claude/rules/long-data-tasks.md`: what to say before a long data task.
+- `.claude/rules/repo-quality.md`: the quality standard `review-repo` checks. Edit it freely.
 - `mcp/data/game.db`: saved game data (modifiers, uniques, gems, keywords, passives), committed.
 - `mcp/`: the MCP server that provides the `poe2_*` tools.
 
