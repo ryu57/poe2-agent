@@ -2,13 +2,8 @@ import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  downloadAffixData,
-  findAffixes,
-  rebuildAffixDb,
-  writeAffixDb,
-  type AffixData,
-} from './affixes.js';
+import { affixDataset, downloadAffixData, findAffixes, type AffixData } from './affixes.js';
+import { rebuildDataset, writeDataset } from './gameDb.js';
 import { UNIQUE_FILES } from './uniqueMods.js';
 import { WEIGHT_PAGES, weightKey } from './weights.js';
 
@@ -155,10 +150,14 @@ const DOWNLOADED = Date.UTC(2026, 11, 21, 12);
 let dir: string;
 let file: string;
 
+const writeAffixDb = (data: AffixData, to = file, downloadedAt = DOWNLOADED) =>
+  writeDataset(affixDataset, data, to, downloadedAt);
+const downloadedAt = async () => (await findAffixes({ item: 'Gold Ring' })).tables[0]!.downloadedAt;
+
 beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'affixes-'));
-  file = path.join(dir, 'nested', 'affixes.db');
-  vi.stubEnv('POE2_AFFIX_DB', file);
+  file = path.join(dir, 'nested', 'game.db');
+  vi.stubEnv('POE2_GAME_DB', file);
 });
 
 afterEach(async () => {
@@ -200,41 +199,53 @@ function stubDownload(
   return fetchMock;
 }
 
-describe('writeAffixDb', () => {
-  it('records when the data was downloaded and which game version it is from', async () => {
-    const info = await writeAffixDb(DATA, file, DOWNLOADED);
-    expect(info).toEqual({
-      downloadedAt: DOWNLOADED,
-      sourceUpdatedAt: DATA.sourceUpdatedAt,
+describe('writing the affix tables', () => {
+  it('logs every table with its source, versions, download time and rows', async () => {
+    const tables = await writeAffixDb(DATA);
+    expect(tables.map((t) => [t.name, t.rows])).toEqual([
+      ['augment', 2],
+      ['base', 6],
+      ['mod', 11],
+      ['roll', expect.any(Number)],
+      ['tag_set', 5],
+      ['unique_item', 2],
+      ['unique_mod', 2],
+    ]);
+    expect(tables.find((t) => t.name === 'mod')).toEqual({
+      name: 'mod',
+      dataset: 'affixes',
+      source: 'https://repoe-fork.github.io/poe2/mods.min.json',
+      sourceVersion: 'updated 2026-12-20',
       gameVersion: '1.0.0.5.3',
-      mods: 11,
-      bases: 6,
-      uniques: 2,
-      uniquesUpdatedAt: DATA.uniquesUpdatedAt,
+      downloadedAt: DOWNLOADED,
+      rows: 11,
     });
+    expect(tables.find((t) => t.name === 'unique_item')!.sourceVersion).toBe(
+      'Path of Building 2026-12-19',
+    );
   });
 
-  it('keeps the old file when the new data is unusable', async () => {
-    await writeAffixDb(DATA, file, DOWNLOADED);
+  it('keeps the old tables when the new data is unusable', async () => {
+    await writeAffixDb(DATA);
     await expect(writeAffixDb({ ...DATA, mods: {} }, file)).rejects.toThrow('no usable modifiers');
-    expect(await readdir(path.dirname(file))).toEqual(['affixes.db']);
-    expect((await findAffixes({ item: 'Gold Ring' })).info.downloadedAt).toBe(DOWNLOADED);
+    expect(await readdir(path.dirname(file))).toEqual(['game.db']);
+    expect(await downloadedAt()).toBe(DOWNLOADED);
   });
 
   it('refuses data without uniques', async () => {
     await expect(writeAffixDb({ ...DATA, uniqueFiles: [''] }, file)).rejects.toThrow('no unique');
   });
 
-  it('replaces an existing file', async () => {
-    await writeAffixDb(DATA, file, DOWNLOADED);
-    const info = await writeAffixDb(DATA, file, DOWNLOADED + 1000);
-    expect(info.downloadedAt).toBe(DOWNLOADED + 1000);
+  it('replaces existing tables', async () => {
+    await writeAffixDb(DATA);
+    const tables = await writeAffixDb(DATA, file, DOWNLOADED + 1000);
+    expect(tables[0]!.downloadedAt).toBe(DOWNLOADED + 1000);
   });
 });
 
 describe('findAffixes', () => {
   beforeEach(async () => {
-    await writeAffixDb(DATA, file, DOWNLOADED);
+    await writeAffixDb(DATA);
   });
 
   it('finds which items can roll a modifier, with a separate entry when tiers differ', async () => {
@@ -383,6 +394,7 @@ describe('findAffixes', () => {
         itemClass: 'Ring',
         source: 'Drops from The Boss in The Arena',
         mods: [{ text: 'Gain (10-20) Mana per enemy killed', implicit: false, variants: [] }],
+        grantedSkills: [],
       },
     ]);
   });
@@ -436,16 +448,16 @@ describe('downloading', () => {
   });
 
   it('downloads again when asked', async () => {
-    await writeAffixDb(DATA, file, DOWNLOADED);
+    await writeAffixDb(DATA);
     stubDownload();
     const before = Date.now();
-    const { info } = await findAffixes({ text: 'leech' }, { refresh: true });
-    expect(info.downloadedAt).toBeGreaterThanOrEqual(before);
+    const { tables } = await findAffixes({ text: 'leech' }, { refresh: true });
+    expect(tables[0]!.downloadedAt).toBeGreaterThanOrEqual(before);
   });
 
   it('shares one download between rebuilds started together', async () => {
     const fetchMock = stubDownload();
-    await Promise.all([rebuildAffixDb(), rebuildAffixDb()]);
+    await Promise.all([rebuildDataset(affixDataset, file), rebuildDataset(affixDataset, file)]);
     expect(fetchMock).toHaveBeenCalledTimes(DOWNLOADS);
   });
 
@@ -455,14 +467,14 @@ describe('downloading', () => {
     expect(data.gameVersion).toBeNull();
     expect(data.sourceUpdatedAt).toBeNull();
     expect(data.uniquesUpdatedAt).toBeNull();
-    const info = await writeAffixDb(data, file, DOWNLOADED);
-    expect(info).toMatchObject({ gameVersion: null, sourceUpdatedAt: null });
+    const tables = await writeAffixDb(data);
+    expect(tables[0]).toMatchObject({ gameVersion: null, sourceVersion: null });
   });
 
   it('reports a failed download and keeps the old file', async () => {
-    await writeAffixDb(DATA, file, DOWNLOADED);
+    await writeAffixDb(DATA);
     stubDownload({ status: 503 });
     await expect(findAffixes({ text: 'leech' }, { refresh: true })).rejects.toThrow('HTTP 503');
-    expect((await findAffixes({ text: 'leech' })).info.downloadedAt).toBe(DOWNLOADED);
+    expect(await downloadedAt()).toBe(DOWNLOADED);
   });
 });

@@ -20,3 +20,8 @@ export * from './planner.js';
 export * from './affixes.js';
 export * from './uniqueMods.js';
 export * from './weights.js';
+export * from './gameDb.js';
+export * from './gemIndex.js';
+export * from './keywordIndex.js';
+export * from './passiveIndex.js';
+export * from './datasets.js';

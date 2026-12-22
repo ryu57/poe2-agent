@@ -3,10 +3,22 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 vi.mock('../services/api.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/api.js')>();
-  return { ...actual, findAffixes: vi.fn() };
+  return {
+    ...actual,
+    findAffixes: vi.fn(),
+    ensureDataset: vi.fn().mockResolvedValue(undefined),
+    latestGameVersion: vi.fn().mockResolvedValue('1.0.0'),
+  };
 });
 
-import { findAffixes, type AffixResult, type AffixSearch } from '../services/api.js';
+import {
+  ensureDataset,
+  findAffixes,
+  latestGameVersion,
+  type AffixResult,
+  type AffixSearch,
+  type TableInfo,
+} from '../services/api.js';
 import { registerAffixTools } from './affixes.js';
 
 type ToolHandler = (args: Record<string, unknown>) => Promise<{
@@ -34,17 +46,32 @@ const affix = (extra: Partial<AffixResult> = {}): AffixResult => ({
   ...extra,
 });
 
-function mockSearch(extra: Partial<AffixSearch> = {}, age = 0): void {
+const table = (name: string, extra: Partial<TableInfo> = {}): TableInfo => ({
+  name,
+  dataset: 'affixes',
+  source: 'https://example.com',
+  sourceVersion: 'updated 2026-12-20',
+  gameVersion: '1.0.0',
+  downloadedAt: Date.now(),
+  rows: 1,
+  ...extra,
+});
+
+function mockSearch(
+  extra: Partial<AffixSearch> = {},
+  age = 0,
+  gameVersion: string | null = '1.0.0',
+) {
+  const downloadedAt = Date.now() - age;
   vi.mocked(findAffixes).mockResolvedValue({
-    info: {
-      downloadedAt: Date.now() - age,
-      sourceUpdatedAt: null,
-      gameVersion: '1.0.0',
-      mods: 1,
-      bases: 1,
-      uniques: 1,
-      uniquesUpdatedAt: Date.UTC(2026, 11, 20),
-    },
+    tables: [
+      table('mod', { downloadedAt, gameVersion }),
+      table('unique_item', {
+        downloadedAt,
+        gameVersion,
+        sourceVersion: 'Path of Building 2026-12-20',
+      }),
+    ],
     matched: null,
     oddsFrom: null,
     affixes: [affix()],
@@ -72,22 +99,32 @@ describe('poe2_affix_search', () => {
     expect(text).toContain('### Normal suffix');
     expect(text).toContain('- Leech 8% as Mana (best of 2 tiers, modifier level 65) | Gloves');
     expect(text).not.toContain('Leech 6%');
-    expect(text).not.toContain('This copy is old');
+    expect(text).not.toContain('may be out of date');
+    expect(ensureDataset).toHaveBeenCalled();
   });
 
   it('warns when the data is old', async () => {
     mockSearch({}, 20 * DAY);
     const { text } = await run({ text: 'leech' });
     expect(text).toContain('(20 days ago)');
-    expect(text).toContain('This copy is old');
+    expect(text).toContain('affixes data may be out of date: downloaded 20 days ago');
+  });
+
+  it('warns when a newer game version is out', async () => {
+    vi.mocked(latestGameVersion).mockResolvedValueOnce('1.0.1');
+    const { text } = await run({ text: 'leech' });
+    expect(text).toContain('game version 1.0.1 is out, this copy is from 1.0.0');
   });
 
   it('leaves the version out when it is unknown', async () => {
-    mockSearch({}, DAY);
-    const search = await vi.mocked(findAffixes)({});
-    mockSearch({ info: { ...search.info, gameVersion: null } });
+    mockSearch({}, DAY, null);
     const { text } = await run({ text: 'leech' });
-    expect(text).toContain('(1 day ago).*');
+    expect(text).toContain('(1 day ago). Source:');
+  });
+
+  it('still searches when the gem data cannot be built', async () => {
+    vi.mocked(ensureDataset).mockRejectedValueOnce(new Error('offline'));
+    expect((await run({ text: 'leech' })).isError).toBeUndefined();
   });
 
   it('lists every tier when asked', async () => {
@@ -205,10 +242,11 @@ describe('poe2_affix_search', () => {
         mod('Fire', { variants: ['Red', 'Orange'] }),
         mod('Any', { variants: ['A', 'B', 'C', 'D'] }),
       ],
+      grantedSkills: [],
     };
     mockSearch({ affixes: [], uniques: [unique] });
     const { text } = await run({ text: 'x' });
-    expect(text).toContain('Path of Building last updated its uniques 2026-12-20');
+    expect(text).toContain('Path of Building 2026-12-20 (unique_item)');
     expect(text).toContain('- **Mana Loop** (Gold Ring, Ring). No longer obtainable\n');
     expect(text).toContain('  - Rarity (implicit)\n  - Fire [only: Red or Orange]\n');
     expect(text).toContain('  - Any [only: 4 versions]\n');
@@ -220,6 +258,43 @@ describe('poe2_affix_search', () => {
     mockSearch({ uniques: [long, unique] });
     expect((await run({ text: 'x' })).text).toContain('  - 5 more. Search for this unique');
     expect((await run({ text: 'x', limit: 1 })).text).toContain('- 1 more not shown');
+  });
+
+  it('shows what the skills a unique grants do', async () => {
+    const gem = {
+      name: 'Herald of Ash',
+      kind: 'spirit' as const,
+      tags: ['herald', 'fire'],
+      skillTypes: [],
+      description: 'Ignites on Overkill.',
+      stats: ['One', 'Two', 'Three', 'Four', 'Five'],
+      extraSkills: ['Explosion: Boom'],
+      lineage: false,
+      uniqueOnly: true,
+      family: '',
+      tier: null,
+      maxLevel: 20,
+    };
+    const unique = {
+      name: 'The Coming Calamity',
+      base: 'Heroic Armour',
+      itemClass: 'Body Armour',
+      source: '',
+      mods: [{ text: 'Grants Skill: Level (1-20) Herald of Ash', implicit: true, variants: [] }],
+      grantedSkills: [
+        { name: 'Herald of Ash', gem },
+        { name: 'Lost Skill', gem: null },
+      ],
+    };
+    mockSearch({ affixes: [], uniques: [unique] });
+    const one = (await run({ item: 'The Coming Calamity' })).text;
+    expect(one).toContain('  - Grants **Herald of Ash** [herald, fire]: Ignites on Overkill.\n');
+    expect(one).toContain('    - Five\n    - Also: Explosion: Boom\n');
+    expect(one).toContain('  - Grants **Lost Skill** (no gem data found for it)');
+    mockSearch({ affixes: [], uniques: [unique, { ...unique, name: 'Other' }] });
+    const many = (await run({ text: 'herald' })).text;
+    expect(many).toContain('    - Four\n    - 1 more. Search for this unique to see them.');
+    expect(many).not.toContain('Also: Explosion');
   });
 
   it('says when nothing matches', async () => {

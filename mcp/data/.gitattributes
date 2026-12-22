@@ -1,0 +1,2 @@
+# The game database is binary: never convert its line endings
+*.db binary

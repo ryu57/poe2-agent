@@ -1,0 +1,96 @@
+{
+  "$comment": "Hand-written relations for poe2_keyword. 'name' is the concept, 'keywords' the game's own keyword terms that define it, 'variants' other wordings that mean the same thing in item, gem and passive text, and 'related' mechanics that work together with it. Every term is searched. Keep entries general: no character, account or gear details.",
+  "groups": [
+    {
+      "name": "Life Flask",
+      "keywords": ["Flasks"],
+      "variants": [
+        "Life Flask",
+        "Flask Effect",
+        "used a Life Flask",
+        "Life Recovery from Flasks",
+        "during effect",
+        "Flask Charges"
+      ],
+      "related": ["Recoup", "Overflow", "Overflowing Chalice", "Charms"]
+    },
+    {
+      "name": "Mana Flask",
+      "keywords": ["Flasks"],
+      "variants": ["Mana Flask", "used a Mana Flask", "Mana Recovery from Flasks"],
+      "related": ["Overflow", "Overflowing Chalice"]
+    },
+    {
+      "name": "Overflow",
+      "keywords": ["Overflow"],
+      "variants": ["Overflow", "Overflowing", "above maximum"],
+      "related": ["Runic Ward", "Life Flask", "Recoup", "Overflowing Chalice"]
+    },
+    {
+      "name": "Runic Ward",
+      "keywords": ["Runic Ward", "Low Runic Ward"],
+      "variants": ["Runic Ward"],
+      "related": ["Overflow", "Guard", "Energy Shield"]
+    },
+    {
+      "name": "Rage",
+      "keywords": ["Rage", "Rage Leech"],
+      "variants": ["Rage", "maximum Rage", "Inherent loss of Rage"],
+      "related": ["Berserk", "Darkness", "Valour", "Warcry"]
+    },
+    {
+      "name": "Glory",
+      "keywords": ["Glory", "Banner Skills", "Conditional Usage"],
+      "variants": ["Glory", "require Glory"],
+      "related": ["Banner", "Combo", "Power"]
+    },
+    {
+      "name": "Recoup",
+      "keywords": ["Recoup"],
+      "variants": ["Recoup", "Recouped"],
+      "related": ["Life Flask", "Leech", "Overflow"]
+    },
+    {
+      "name": "Pin",
+      "keywords": ["Pinned", "Primed for Pin"],
+      "variants": ["Pin", "Pinned", "Pin buildup"],
+      "related": ["Immobilised", "Heavy Stun", "Freeze", "Electrocution"]
+    },
+    {
+      "name": "Herald",
+      "keywords": ["Herald Skills"],
+      "variants": ["Herald", "Herald Skills"],
+      "related": ["Spirit", "Overkill", "Persistent"]
+    },
+    {
+      "name": "Energy Shield",
+      "keywords": ["Energy Shield", "Energy Shield Recharge"],
+      "variants": ["Energy Shield", "Recharge"],
+      "related": ["Runic Ward", "Guard", "Recoup"]
+    },
+    {
+      "name": "Guard",
+      "keywords": ["Guard"],
+      "variants": ["Guard"],
+      "related": ["Runic Ward", "Energy Shield", "Warcry"]
+    },
+    {
+      "name": "Charges",
+      "keywords": ["Charges"],
+      "variants": ["Endurance Charge", "Frenzy Charge", "Power Charge"],
+      "related": ["Leech", "Onslaught"]
+    },
+    {
+      "name": "Combo",
+      "keywords": ["Combo"],
+      "variants": ["Combo"],
+      "related": ["Glory", "Strike"]
+    },
+    {
+      "name": "Spirit",
+      "keywords": ["Spirit", "Reservation"],
+      "variants": ["Spirit", "Reservation"],
+      "related": ["Herald", "Aura", "Minion", "Persistent"]
+    }
+  ]
+}

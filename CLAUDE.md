@@ -26,6 +26,8 @@ friend's. Then read that character's file and ignore the main character's stats,
   - `write-report`: turn a review into an HTML report to send, with prices and links.
   - `update-build`: refresh the build file from a pasted code or link.
 - `.claude/rules/mcp-server.md`: coding rules, loaded only for files in `mcp/`.
+- `.claude/rules/long-data-tasks.md`: what to say before a long data task.
+- `mcp/data/game.db`: saved game data (modifiers, uniques, gems, keywords, passives), committed.
 - `mcp/`: the MCP server that provides the `poe2_*` tools.
 
 ## Keep these files useful
@@ -67,6 +69,10 @@ made the answer better or faster.
 | Exact mod wording or ID                               | `poe2_trade_stats`                                                   |
 | Which items can roll a mod, and what an item can roll | `poe2_affix_search`                                                  |
 | What a unique does, or which uniques have a mod       | `poe2_affix_search` (`item` or `source: unique`)                     |
+| What a keyword means, and what works with it          | `poe2_keyword` (modifiers, runes, uniques, gems and passives)        |
+| Gems by text or tag, Lineage and unique-only ones     | `poe2_gem_search`                                                    |
+| Passives anywhere on the tree, without a build        | `poe2_passive_search`                                                |
+| How old the saved game data is, or refreshing it      | `poe2_data_status`                                                   |
 | Currency, runes, uncut gems, uniques                  | `poe2_item_price`, `poe2_currency_check`                             |
 | Compare with a ladder or friend's build               | `poe2_pob_compare`                                                   |
 | An item the player pasted                             | `poe2_parse_item`                                                    |
@@ -77,19 +83,21 @@ Look up gem and passive numbers instead of recalling them. They change between p
 poe.ninja prices are saved for a day, and results say how old they are. Pass `refresh: true` before a
 large purchase or early in a league.
 
-### Affixes can change
+### Game data can change
 
-A patch can add, remove or change modifiers. `poe2_affix_search` uses a saved copy, and each result shows its
-download date and game version. Uniques come from Path of Building, which can lag behind a patch, so
-check its own date too.
+A patch can add, remove or change modifiers, gems, keywords and passives. The tools above read a saved copy,
+and every result shows each table's download date and game version, with a warning when it is older than
+two weeks or than the newest game version. Uniques and passives come from Path of Building, which can lag
+behind a patch, so check its date too. `poe2_data_status` lists every table.
 
-- Check that date before advice that depends on what an item can roll. If there was a patch since, or the
-  copy is over two weeks old, pass `refresh: true`. `npm run affixes` in `mcp/` does the same.
+- Check those dates before relying on game data. After a patch, or when a table is two weeks old, pass
+  `refresh: true` or refresh it with `poe2_data_status`.
 - Before an expensive or irreversible craft, confirm the modifier on the trade site or wiki too, and tell the
   player the date of the data.
 - Don't advise holding an item for a future craft as if its modifiers will stay the same. Items that already
   exist may keep old values that can't roll any more.
-- Affixes written in skills and build files are notes from their date. Look them up again before relying on them.
+- Skills and build files are notes from their date. Look up affixes, gems and passives again before relying
+  on them.
 
 ## Answering
 

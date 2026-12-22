@@ -1,17 +1,16 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
-  AFFIX_STALE_MS,
+  ensureDataset,
   findAffixes,
+  gemDataset,
   MISSING_UNIQUES,
-  type AffixInfo,
   type AffixResult,
   type AffixSearch,
+  type GrantedSkill,
   type UniqueResult,
 } from '../services/api.js';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const day = (time: number) => new Date(time).toISOString().slice(0, 10);
+import { ageLines } from './dataAge.js';
 
 const SOURCE_LABELS: Record<AffixResult['source'], string> = {
   normal: 'Normal',
@@ -20,19 +19,6 @@ const SOURCE_LABELS: Record<AffixResult['source'], string> = {
   corrupted: 'Corrupted (Vaal Orb)',
 };
 const SOURCES = Object.keys(SOURCE_LABELS);
-
-/** Say how old the data is, so an answer never relies on it without noticing. */
-function formatInfo(info: AffixInfo): string[] {
-  const age = Date.now() - info.downloadedAt;
-  const days = Math.max(0, Math.floor(age / DAY_MS));
-  const ago = days === 0 ? 'within the last day' : `${days} day${days === 1 ? '' : 's'} ago`;
-  const version = info.gameVersion ? `, game version ${info.gameVersion}` : '';
-  const lines = [`*Modifier data downloaded ${day(info.downloadedAt)} (${ago})${version}.*`];
-  if (age >= AFFIX_STALE_MS) {
-    lines.push('**This copy is old. If there was a patch since, pass `refresh: true`.**');
-  }
-  return lines;
-}
 
 /** Name the base types when only a few of a class can roll it, and count them otherwise. */
 function formatItems(items: AffixResult['items'], singleClass: boolean): string {
@@ -94,6 +80,26 @@ function formatAffix(affix: AffixResult, allTiers: boolean, singleClass: boolean
 /** Uniques such as jewels with a random affinity have dozens of possible modifiers. */
 const MAX_UNIQUE_MODS = 15;
 
+/** Stats of a granted skill to show: all of them for one unique, a few when listing many. */
+const SKILL_STATS_SHOWN = 4;
+
+/** What a skill granted by a unique does, from its gem. */
+export function formatGrantedSkill(skill: GrantedSkill, showAll: boolean): string[] {
+  const { gem } = skill;
+  if (!gem) return [`  - Grants **${skill.name}** (no gem data found for it)`];
+  const tags = gem.tags.length > 0 ? ` [${gem.tags.join(', ')}]` : '';
+  const lines = [`  - Grants **${skill.name}**${tags}: ${gem.description || 'no description'}`];
+  const stats = showAll ? gem.stats : gem.stats.slice(0, SKILL_STATS_SHOWN);
+  lines.push(...stats.map((stat) => `    - ${stat}`));
+  if (gem.stats.length > stats.length) {
+    lines.push(
+      `    - ${gem.stats.length - stats.length} more. Search for this unique to see them.`,
+    );
+  }
+  if (showAll) lines.push(...gem.extraSkills.map((extra) => `    - Also: ${extra}`));
+  return lines;
+}
+
 function formatUnique(unique: UniqueResult, showAll: boolean): string[] {
   const mods = showAll ? unique.mods : unique.mods.slice(0, MAX_UNIQUE_MODS);
   const lines = mods.map(({ text, implicit, variants }) => {
@@ -104,11 +110,21 @@ function formatUnique(unique: UniqueResult, showAll: boolean): string[] {
     lines.push(`  - ${unique.mods.length - mods.length} more. Search for this unique to see them.`);
   }
   const source = unique.source && `. ${unique.source}`;
-  return [`- **${unique.name}** (${unique.base}, ${unique.itemClass})${source}`, ...lines];
+  const skills = unique.grantedSkills.flatMap((skill) => formatGrantedSkill(skill, showAll));
+  return [
+    `- **${unique.name}** (${unique.base}, ${unique.itemClass})${source}`,
+    ...lines,
+    ...skills,
+  ];
 }
 
-function formatSearch(search: AffixSearch, title: string, allTiers: boolean, limit: number) {
-  const lines = [`## Affixes: ${title}`, ...formatInfo(search.info)];
+async function formatSearch(
+  search: AffixSearch,
+  title: string,
+  allTiers: boolean,
+  limit: number,
+): Promise<string> {
+  const lines = [`## Affixes: ${title}`, ...(await ageLines(search.tables))];
   if (search.matched) {
     lines.push(`Item: ${search.matched}`);
     const note = formatOddsNote(search);
@@ -141,9 +157,7 @@ function formatSearch(search: AffixSearch, title: string, allTiers: boolean, lim
   }
 
   if (uniques.length > 0) {
-    const updated = search.info.uniquesUpdatedAt;
     lines.push('', '### Unique items');
-    if (updated) lines.push(`*Path of Building last updated its uniques ${day(updated)}.*`);
     const showAll = uniques.length === 1;
     lines.push(...uniques.slice(0, limit).flatMap((unique) => formatUnique(unique, showAll)));
     if (uniques.length > limit) lines.push(`- ${uniques.length - limit} more not shown`);
@@ -165,13 +179,14 @@ export function registerAffixTools(server: McpServer): void {
       description: `Search item modifiers (affixes): which items can roll one, what an item can roll, or what a unique does.
 
 Covers prefixes and suffixes with every tier, desecrated, Bloodmark and corrupted modifiers,
-runes and soul cores, and unique items with their current values. For prices use poe2_item_price. Uses a local copy of the game data, so repeat searches are instant.
+runes and soul cores, and unique items with their current values. Text also matches the skills
+uniques grant, so "herald" finds uniques that grant Herald skills. For prices use poe2_item_price. Uses a local copy of the game data, so repeat searches are instant.
 Modifiers change between patches: check the download date and game version in the result.
 
 Args:
   - text (string): Words the modifier must contain, e.g. "mana leech" or "mana per enemy killed"
   - item (string): Base type ("Prismatic Ring") , item class ("Ring", "Two Hand Sword")
-    or unique ("Blood Price")
+    or unique ("Blood Price"). A unique shows the skills it grants, with their text.
   - item_level (number): Hide modifiers this item level can't roll
   - min_modifier_level (number): Hide modifiers the currency can't add. Greater orbs: 44 for
     Transmutation and Augmentation, 35 for Regal, Exalted and Chaos. Perfect orbs: 70 and 50
@@ -238,6 +253,8 @@ Examples:
           type,
           source,
         };
+        // Gems show what the skills uniques grant do. The search works without them.
+        await ensureDataset(gemDataset, { refresh }).catch(() => undefined);
         const search = await findAffixes(query, { refresh });
         const title = [
           text && `"${text}"`,
@@ -248,7 +265,7 @@ Examples:
           .filter(Boolean)
           .join(', ');
         return {
-          content: [{ type: 'text', text: formatSearch(search, title, all_tiers, limit) }],
+          content: [{ type: 'text', text: await formatSearch(search, title, all_tiers, limit) }],
         };
       } catch (error) {
         const msg = error instanceof Error ? error.message : String(error);

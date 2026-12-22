@@ -1,21 +1,30 @@
 /**
- * Local database of item modifiers (affixes), built from the game data RePoE publishes, and of unique
- * items, built from Path of Building's lists. Roll chances are estimates from poe2db.
+ * The affixes dataset of the game database: item modifiers, built from the game data RePoE
+ * publishes, and unique items, built from Path of Building's lists. Roll chances are estimates from
+ * poe2db.
  *
  * It answers "which items can roll X?" and "what can this item roll?" without downloading anything.
- * Modifiers change between patches, so the file records when it was downloaded and from which game
- * version, and every search result says so.
- *
- * Location: `mcp/.cache/affixes.db` (gitignored), or the path in `POE2_AFFIX_DB`.
+ * Modifiers change between patches, so every search result says when the data was downloaded and
+ * from which game version.
  *
  * @see https://repoe-fork.github.io/poe2/
  */
 
-import { mkdir, rename, rm, stat } from 'node:fs/promises';
-import path from 'node:path';
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import { fileURLToPath } from 'node:url';
-import { USER_AGENT } from './http.js';
+import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
+import {
+  download,
+  downloadGameVersion,
+  downloadPobDate,
+  ensureDataset,
+  hasTable,
+  readDb,
+  readTables,
+  REPOE_BASE,
+  type Dataset,
+  type TableInfo,
+  type TableReport,
+} from './gameDb.js';
+import { findGrantedSkills, type GrantedSkill } from './gemIndex.js';
 import {
   parseUniques,
   POB_UNIQUES_COMMITS_URL,
@@ -24,15 +33,6 @@ import {
   type UniqueMod,
 } from './uniqueMods.js';
 import { downloadWeights, weightKey, weightsFor, type PageWeights } from './weights.js';
-
-const REPOE_BASE = 'https://repoe-fork.github.io/poe2';
-const DOWNLOAD_TIMEOUT_MS = 60 * 1000;
-
-/** Raise when the tables change, so an old file is rebuilt instead of failing. */
-const SCHEMA_VERSION = '3';
-
-/** After this long, results warn that a patch may have changed the data. */
-export const AFFIX_STALE_MS = 14 * 24 * 60 * 60 * 1000;
 
 // ─── Types ────────────────────────────────────────────────────────────
 
@@ -81,17 +81,6 @@ export interface AffixData {
   gameVersion: string | null;
 }
 
-/** Where the data came from and how old it is. */
-export interface AffixInfo {
-  downloadedAt: number;
-  sourceUpdatedAt: number | null;
-  gameVersion: string | null;
-  uniquesUpdatedAt: number | null;
-  mods: number;
-  bases: number;
-  uniques: number;
-}
-
 /** One strength of a modifier. */
 export interface AffixTier {
   name: string;
@@ -126,11 +115,15 @@ export interface UniqueResult {
   itemClass: string;
   source: string;
   mods: UniqueMod[];
+  /** Skills the unique grants, with their gem's text when the gem is known. */
+  grantedSkills: GrantedSkill[];
 }
 
 export interface AffixQuery {
   /** Words the modifier text must all contain. */
   text?: string;
+  /** Match `text` as one phrase instead of as separate words. */
+  phrase?: boolean;
   /** Base type ("Prismatic Ring"), item class ("Ring") or unique item ("Blood Price"). */
   item?: string;
   itemLevel?: number;
@@ -141,7 +134,8 @@ export interface AffixQuery {
 }
 
 export interface AffixSearch {
-  info: AffixInfo;
+  /** The tables searched, with their age. */
+  tables: TableInfo[];
   /** What `item` matched, or null when every item was searched. */
   matched: string | null;
   /** Item class the odds were measured on, or null when there are none for the item. */
@@ -193,7 +187,6 @@ function canRoll(mod: RawMod, tags: Set<string>): boolean {
 }
 
 const SCHEMA = `
-  CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   -- Base types with the same tags can roll the same modifiers, so rolls are stored per tag set
   CREATE TABLE tag_set (
     id INTEGER PRIMARY KEY, item_class TEXT NOT NULL, domain TEXT NOT NULL, tags TEXT NOT NULL,
@@ -222,7 +215,8 @@ const SCHEMA = `
   );
   CREATE TABLE unique_mod (
     unique_id INTEGER NOT NULL REFERENCES unique_item(id), text TEXT NOT NULL,
-    implicit INTEGER NOT NULL, variants TEXT NOT NULL
+    implicit INTEGER NOT NULL, variants TEXT NOT NULL,
+    granted_skill TEXT -- Name of the skill a "Grants Skill" modifier gives
   );
   CREATE INDEX unique_name ON unique_item(name COLLATE NOCASE);
   CREATE INDEX unique_mod_item ON unique_mod(unique_id);
@@ -230,6 +224,9 @@ const SCHEMA = `
   CREATE INDEX base_tag_set ON base(tag_set_id);
   CREATE INDEX roll_tag_set ON roll(tag_set_id);
 `;
+
+/** "Grants Skill: Level (1-20) Herald of Ash" */
+const GRANTS_SKILL = /^Grants Skill: (?:Level \S+ )?(.+)$/;
 
 /** Add the unique items, and return how many there are. */
 function fillUniques(db: DatabaseSync, data: AffixData): number {
@@ -239,23 +236,23 @@ function fillUniques(db: DatabaseSync, data: AffixData): number {
     classes.set(base.name, CLASS_NAMES[base.item_class] ?? base.item_class);
   }
   const addItem = db.prepare('INSERT INTO unique_item VALUES (?, ?, ?, ?, ?)');
-  const addMod = db.prepare('INSERT INTO unique_mod VALUES (?, ?, ?, ?)');
+  const addMod = db.prepare('INSERT INTO unique_mod VALUES (?, ?, ?, ?, ?)');
   let id = 0;
   for (const file of data.uniqueFiles) {
     for (const item of parseUniques(file, (name) => classes.has(name))) {
       const itemClass = classes.get(item.bases[0] ?? '') ?? 'Unknown';
       addItem.run(++id, item.name, item.bases.join(' / '), itemClass, item.source);
       for (const mod of item.mods) {
-        addMod.run(id, mod.text, mod.implicit ? 1 : 0, JSON.stringify(mod.variants));
+        const granted = GRANTS_SKILL.exec(mod.text)?.[1] ?? null;
+        addMod.run(id, mod.text, mod.implicit ? 1 : 0, JSON.stringify(mod.variants), granted);
       }
     }
   }
   return id;
 }
 
-function fillDatabase(db: DatabaseSync, data: AffixData, downloadedAt: number): void {
+function fillAffixes(db: DatabaseSync, data: AffixData): TableReport[] {
   db.exec(SCHEMA);
-  db.exec('BEGIN');
 
   const addTagSet = db.prepare('INSERT INTO tag_set VALUES (?, ?, ?, ?, ?)');
   const addBase = db.prepare('INSERT INTO base (name, drop_level, tag_set_id) VALUES (?, ?, ?)');
@@ -320,6 +317,9 @@ function fillDatabase(db: DatabaseSync, data: AffixData, downloadedAt: number): 
   }
 
   const uniques = fillUniques(db, data);
+  db.exec(
+    'CREATE INDEX unique_mod_granted ON unique_mod(granted_skill) WHERE granted_skill IS NOT NULL',
+  );
 
   if (mods === 0 || bases === 0) {
     throw new Error('The downloaded data has no usable modifiers. Its format may have changed.');
@@ -328,92 +328,35 @@ function fillDatabase(db: DatabaseSync, data: AffixData, downloadedAt: number): 
     throw new Error('The downloaded data has no unique items. Its format may have changed.');
   }
 
-  const addMeta = db.prepare('INSERT INTO meta VALUES (?, ?)');
-  const date = (time: number | null) => (time ? new Date(time).toISOString() : '');
-  const meta = {
-    schema: SCHEMA_VERSION,
-    downloaded_at: new Date(downloadedAt).toISOString(),
-    source: REPOE_BASE,
-    source_updated_at: date(data.sourceUpdatedAt),
-    uniques_source: POB_UNIQUES_URL,
-    uniques_updated_at: date(data.uniquesUpdatedAt),
-    game_version: data.gameVersion ?? '',
-    mods: String(mods),
-    bases: String(bases),
-    uniques: String(uniques),
-  };
-  for (const [key, value] of Object.entries(meta)) addMeta.run(key, value);
-  db.exec('COMMIT');
-}
-
-/** Path of the database file. */
-export function affixDbPath(): string {
-  return (
-    process.env['POE2_AFFIX_DB'] ||
-    fileURLToPath(new URL('../../.cache/affixes.db', import.meta.url))
-  );
-}
-
-/**
- * Write a new database file, replacing the old one only once the new one is complete.
- * @param data - RePoE data, from `downloadAffixData`
- * @param file - Where to write it
- * @param downloadedAt - When the data was downloaded
- */
-export async function writeAffixDb(
-  data: AffixData,
-  file = affixDbPath(),
-  downloadedAt = Date.now(),
-): Promise<AffixInfo> {
-  await mkdir(path.dirname(file), { recursive: true });
-  const temporary = `${file}.${process.pid}.tmp`;
-  await rm(temporary, { force: true });
-  try {
-    const db = new DatabaseSync(temporary);
-    try {
-      fillDatabase(db, data, downloadedAt);
-    } finally {
-      db.close();
-    }
-    await rename(temporary, file);
-  } catch (error) {
-    await rm(temporary, { force: true });
-    throw error;
-  }
-  return withDatabase(file, readInfo);
-}
-
-async function download(url: string): Promise<Response> {
-  const response = await fetch(url, {
-    headers: { 'User-Agent': USER_AGENT },
-    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+  const date = (time: number | null) => (time ? new Date(time).toISOString().slice(0, 10) : null);
+  const repoe = date(data.sourceUpdatedAt);
+  const count = (table: string) =>
+    Number(db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.['n']);
+  const fromRepoe = (name: string, file: string): TableReport => ({
+    name,
+    source: `${REPOE_BASE}/${file}`,
+    sourceVersion: repoe && `updated ${repoe}`,
+    rows: count(name),
   });
-  if (!response.ok) throw new Error(`HTTP ${response.status} from ${url}`);
-  return response;
+  const pob = date(data.uniquesUpdatedAt);
+  const fromPob = (name: string): TableReport => ({
+    name,
+    source: POB_UNIQUES_URL,
+    sourceVersion: pob && `Path of Building ${pob}`,
+    rows: count(name),
+  });
+  return [
+    fromRepoe('mod', 'mods.min.json'),
+    fromRepoe('base', 'base_items.min.json'),
+    fromRepoe('tag_set', 'base_items.min.json'),
+    { ...fromRepoe('roll', 'mods.min.json'), source: `${REPOE_BASE}/mods.min.json and poe2db.tw` },
+    fromRepoe('augment', 'augments.min.json'),
+    fromPob('unique_item'),
+    fromPob('unique_mod'),
+  ];
 }
 
-/** RePoE's index page names the game version. It's only shown to the player, so it may be missing. */
-async function downloadGameVersion(): Promise<string | null> {
-  try {
-    const page = await (await download(`${REPOE_BASE}/`)).text();
-    return page.match(/version (\d+(?:\.\d+)+)/i)?.[1] ?? null;
-  } catch {
-    return null;
-  }
-}
-
-/** When PoB last changed its unique items. Also only shown to the player. */
-async function downloadUniquesDate(): Promise<number | null> {
-  try {
-    const commits = await (await download(POB_UNIQUES_COMMITS_URL)).text();
-    const time = Date.parse(commits.match(/"date":\s*"([^"]+)"/)?.[1] ?? '');
-    return Number.isNaN(time) ? null : time;
-  } catch {
-    return null;
-  }
-}
-
-/** Download everything the database needs. */
+/** Download everything the affixes dataset needs. */
 export async function downloadAffixData(): Promise<AffixData> {
   const [mods, bases, augments, gameVersion, uniquesUpdatedAt, weights, uniqueFiles] =
     await Promise.all([
@@ -421,7 +364,7 @@ export async function downloadAffixData(): Promise<AffixData> {
       download(`${REPOE_BASE}/base_items.min.json`),
       download(`${REPOE_BASE}/augments.min.json`),
       downloadGameVersion(),
-      downloadUniquesDate(),
+      downloadPobDate(POB_UNIQUES_COMMITS_URL),
       downloadWeights(),
       Promise.all(
         UNIQUE_FILES.map(async (file) => (await download(`${POB_UNIQUES_URL}/${file}.lua`)).text()),
@@ -440,58 +383,17 @@ export async function downloadAffixData(): Promise<AffixData> {
   };
 }
 
-let building: Promise<AffixInfo> | null = null;
-
-/** Download the data and rebuild the database. Calls made at the same time share one download. */
-export function rebuildAffixDb(): Promise<AffixInfo> {
-  building ??= downloadAffixData()
-    .then((data) => writeAffixDb(data))
-    .finally(() => {
-      building = null;
-    });
-  return building;
-}
+/** Item modifiers, base types, runes and unique items. */
+export const affixDataset: Dataset<AffixData> = {
+  name: 'affixes',
+  schema: '4',
+  tables: ['mod', 'base', 'tag_set', 'roll', 'augment', 'unique_item', 'unique_mod'],
+  description: 'Item modifiers, base types and runes (RePoE), unique items (Path of Building)',
+  download: downloadAffixData,
+  fill: fillAffixes,
+};
 
 // ─── Reading ──────────────────────────────────────────────────────────
-
-/** Open the file for one task. It's never kept open, because Windows can't replace an open file. */
-function withDatabase<T>(file: string, task: (db: DatabaseSync) => T): T {
-  const db = new DatabaseSync(file, { readOnly: true });
-  try {
-    return task(db);
-  } finally {
-    db.close();
-  }
-}
-
-function readMeta(db: DatabaseSync): Map<string, string> {
-  const rows = db.prepare('SELECT key, value FROM meta').all();
-  return new Map(rows.map((row) => [String(row['key']), String(row['value'])]));
-}
-
-function readInfo(db: DatabaseSync): AffixInfo {
-  const meta = readMeta(db);
-  const time = (key: string) => Date.parse(meta.get(key) ?? '');
-  const optionalTime = (key: string) => (meta.get(key) ? time(key) : null);
-  return {
-    downloadedAt: time('downloaded_at'),
-    sourceUpdatedAt: optionalTime('source_updated_at'),
-    gameVersion: meta.get('game_version') || null,
-    uniquesUpdatedAt: optionalTime('uniques_updated_at'),
-    mods: Number(meta.get('mods')),
-    bases: Number(meta.get('bases')),
-    uniques: Number(meta.get('uniques')),
-  };
-}
-
-async function isUsable(file: string): Promise<boolean> {
-  try {
-    await stat(file);
-    return withDatabase(file, (db) => readMeta(db).get('schema') === SCHEMA_VERSION);
-  } catch {
-    return false; // Missing or damaged file: build it again
-  }
-}
 
 interface MatchedItem {
   label: string;
@@ -718,9 +620,24 @@ function searchUniques(
   db: DatabaseSync,
   words: string[],
   item: MatchedItem | null,
+  withSkills: boolean,
 ): UniqueResult[] {
-  const where = words.map(() => hasWord('m.text'));
+  // A modifier matches on its own text, or on the text of the skill it grants
+  const ownText = words.map(() => hasWord('m.text')).join(' AND ');
+  const skillText = words.map(() => hasWord('g.search_text')).join(' AND ');
+  const where: string[] = [];
   const params: SQLInputValue[] = [...words];
+  if (words.length > 0) {
+    if (withSkills) {
+      where.push(
+        `((${ownText}) OR (m.granted_skill IS NOT NULL AND EXISTS (
+           SELECT 1 FROM gem g WHERE g.name = m.granted_skill COLLATE NOCASE AND ${skillText})))`,
+      );
+      params.push(...words);
+    } else {
+      where.push(ownText);
+    }
+  }
   if (item) {
     where.push(
       item.uniques.column === 'base'
@@ -731,7 +648,7 @@ function searchUniques(
   }
   const rows = db
     .prepare(
-      `SELECT u.*, m.text, m.implicit, m.variants
+      `SELECT u.*, m.text, m.implicit, m.variants, m.granted_skill
        FROM unique_item u LEFT JOIN unique_mod m ON m.unique_id = u.id
        ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
        ORDER BY u.item_class, u.name, u.id, m.rowid`,
@@ -747,6 +664,7 @@ function searchUniques(
       itemClass: String(row['item_class']),
       source: String(row['source']),
       mods: [],
+      grantedSkills: [],
     };
     results.set(id, result);
     if (row['text'] === null) continue; // Tabula Rasa has no modifiers
@@ -756,11 +674,34 @@ function searchUniques(
       variants: JSON.parse(String(row['variants'])) as string[],
     });
   }
+
+  // Every skill a matched unique grants, even when the search matched another of its modifiers
+  if (withSkills && results.size > 0) {
+    const granted = db
+      .prepare(
+        `SELECT unique_id, granted_skill FROM unique_mod
+         WHERE granted_skill IS NOT NULL AND unique_id IN (SELECT value FROM json_each(?))
+         ORDER BY rowid`,
+      )
+      .all(JSON.stringify([...results.keys()]));
+    const names = new Map<number, string[]>();
+    for (const row of granted) {
+      const id = Number(row['unique_id']);
+      names.set(id, [...(names.get(id) ?? []), String(row['granted_skill'])]);
+    }
+    for (const [id, skills] of names) {
+      results.get(id)!.grantedSkills = findGrantedSkills(db, skills);
+    }
+  }
   return [...results.values()];
 }
 
+/** Datasets the affix search reads. */
+export const AFFIX_DATASETS = ['affixes', 'gems'];
+
 /**
- * Search the affix database. It's built first when it doesn't exist yet.
+ * Search the affix tables. They're built first when they don't exist yet. Uniques show the skills
+ * they grant when the gem tables exist: build them first with `ensureDataset(gemDataset)`.
  * @param query - What to look for. Give `text`, `item`, or both.
  * @param options.refresh - Download the data again first
  * @throws When the item isn't known, or the data has to be downloaded and can't be
@@ -769,23 +710,24 @@ export async function findAffixes(
   query: AffixQuery,
   { refresh = false }: { refresh?: boolean } = {},
 ): Promise<AffixSearch> {
-  const file = affixDbPath();
-  if (refresh || !(await isUsable(file))) await rebuildAffixDb();
+  await ensureDataset(affixDataset, { refresh });
 
-  const words = (query.text ?? '').toLowerCase().split(/\s+/).filter(Boolean);
-  return withDatabase(file, (db) => {
+  const text = (query.text ?? '').toLowerCase().trim();
+  const words = query.phrase ? [text].filter(Boolean) : text.split(/\s+/).filter(Boolean);
+  return readDb((db) => {
     const item = query.item ? matchItem(db, query.item) : null;
     // Prefix, suffix and source filters are about modifiers that roll, which rules the others out
     const rollsOnly = query.type !== undefined || query.source !== undefined;
     const named = item?.uniques.column === 'name';
     const withUniques = query.source === 'unique' || (!rollsOnly && (words.length > 0 || named));
+    const withSkills = hasTable(db, 'gem');
     return {
-      info: readInfo(db),
+      tables: readTables(db, withSkills ? AFFIX_DATASETS : ['affixes']),
       matched: item?.label ?? null,
       oddsFrom: readOddsSource(db, item),
       affixes: query.source === 'unique' || named ? [] : searchAffixes(db, query, words, item),
       augments: rollsOnly || named ? [] : searchAugments(db, words),
-      uniques: withUniques ? searchUniques(db, words, item) : [],
+      uniques: withUniques ? searchUniques(db, words, item, withSkills) : [],
     };
   });
 }
