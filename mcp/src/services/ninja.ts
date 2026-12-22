@@ -6,6 +6,16 @@ export function displayNinjaName(id: string, coreNames: Map<string, string>): st
   return coreNames.get(id) ?? id.charAt(0).toUpperCase() + id.slice(1);
 }
 
+/** Whether a poe.ninja id such as "auric-gold" contains a name as a player would type it. */
+export function matchesNinjaId(id: string, query: string): boolean {
+  const slug = query
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug !== '' && id.toLowerCase().includes(slug);
+}
+
 // ─── poe.ninja PoE2 Exchange API ──────────────────────────────────────
 
 // poe.ninja: 12 req / 5 min

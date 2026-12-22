@@ -1,6 +1,11 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { getNinjaExchangeOverview, displayNinjaName, describePriceAge } from '../services/api.js';
+import {
+  getNinjaExchangeOverview,
+  displayNinjaName,
+  matchesNinjaId,
+  describePriceAge,
+} from '../services/api.js';
 import { DEFAULT_LEAGUE, LeagueSchema, RefreshSchema } from '../constants.js';
 
 export function registerCurrencyTools(server: McpServer): void {
@@ -136,8 +141,7 @@ Examples:
         for (const line of data.lines) {
           const itemName = coreNames.get(line.id);
           const matchesQuery =
-            line.id.toLowerCase().includes(query) ||
-            (itemName?.toLowerCase().includes(query) ?? false);
+            matchesNinjaId(line.id, query) || (itemName?.toLowerCase().includes(query) ?? false);
 
           if (matchesQuery) {
             matches.push({

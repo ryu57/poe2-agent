@@ -71,6 +71,22 @@ describe('poe2_item_price', () => {
     handler = extractHandlers().get('poe2_item_price')!;
   });
 
+  it('finds dashed ids from a name with spaces and apostrophes', async () => {
+    vi.mocked(getNinjaExchangeOverview).mockResolvedValue(
+      mockExchangeResponse([
+        { id: 'auric-gold', primaryValue: 1.5 },
+        { id: 'the-runefathers-alloy', primaryValue: 0.1 },
+      ]),
+    );
+
+    const gold = await handler({ name: 'Auric Gold', type: 'Forgemarks', league: 'Test' });
+    expect(gold.content[0].text).toContain('Auric-gold');
+    expect(gold.content[0].text).not.toContain('runefathers');
+
+    const alloy = await handler({ name: "Runefather's Alloy", type: 'Verisium', league: 'Test' });
+    expect(alloy.content[0].text).toContain('The-runefathers-alloy');
+  });
+
   it('finds items by partial id match and formats markdown', async () => {
     vi.mocked(getNinjaExchangeOverview).mockResolvedValue(
       mockExchangeResponse([
