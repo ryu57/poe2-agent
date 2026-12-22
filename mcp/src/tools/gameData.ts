@@ -55,6 +55,13 @@ function gemLabel(gem: GemEntry): string {
   return `**${gem.name}** (${notes.join(', ')})`;
 }
 
+/** "atlas: Ritual" → "Ritual Atlas tree", "genesis" → "Genesis Tree". */
+function treeLabel(tree: string): string {
+  if (tree === 'genesis') return 'Genesis Tree';
+  if (tree === 'atlas') return 'Atlas tree';
+  return `${tree.replace(/^atlas: /, '')} Atlas tree`;
+}
+
 /** Passives often repeat, such as many small "Life Flask" nodes: show each once with a count. */
 function groupPassives(passives: PassiveEntry[]): Array<{ passive: PassiveEntry; count: number }> {
   const groups = new Map<string, { passive: PassiveEntry; count: number }>();
@@ -64,6 +71,7 @@ function groupPassives(passives: PassiveEntry[]): Array<{ passive: PassiveEntry;
       passive.kind,
       passive.ascendancy,
       passive.forClass,
+      passive.tree,
       ...passive.stats,
     ].join('|');
     const group = groups.get(key);
@@ -75,6 +83,7 @@ function groupPassives(passives: PassiveEntry[]): Array<{ passive: PassiveEntry;
 
 function passiveLine({ passive, count }: { passive: PassiveEntry; count: number }): string {
   const where = [
+    passive.tree !== 'character' && treeLabel(passive.tree),
     passive.kind,
     passive.ascendancy && `${passive.ascendancy} ascendancy`,
     passive.forClass && `${passive.forClass} version`,
@@ -408,9 +417,10 @@ Examples:
     'poe2_passive_search',
     {
       title: 'PoE2 Passive Search',
-      description: `Search the whole passive tree and every ascendancy by text, without a build.
+      description: `Search the passive tree, every ascendancy and the Atlas trees by text, without a build.
 
-Uses Path of Building's newest tree. For what a build can reach and what it costs, use
+Uses Path of Building's newest tree for characters, and RePoE's export of the Atlas tree, its mechanic
+subtrees (Ritual, Breach, Delirium, Expedition, Abyss, Incursion) and Breach's Genesis Tree. For what a build can reach and what it costs, use
 poe2_passive_planner.
 
 Args:
@@ -418,6 +428,7 @@ Args:
   - phrase (boolean): Match text as one phrase (default: false)
   - kind (string): keystone, notable, small or jewel socket
   - ascendancy (string): One ascendancy, e.g. "Titan", or "none" for the shared tree only
+  - tree (string): character, atlas or all (default: all)
   - limit (number): Passives to show (default: 30)
   - refresh (boolean): Download the tree again first (default: false)`,
       inputSchema: {
@@ -425,18 +436,21 @@ Args:
         phrase: z.boolean().default(false).describe('Match text as one phrase'),
         kind: z.enum(['keystone', 'notable', 'small', 'jewel socket']).optional().describe('Kind'),
         ascendancy: z.string().trim().min(1).optional().describe('Ascendancy, or "none"'),
+        tree: z.enum(['character', 'atlas', 'all']).default('all').describe('Which trees'),
         limit: z.number().int().min(1).max(200).default(30).describe('Passives to show'),
         refresh: z.boolean().default(false).describe('Download the tree again first'),
       },
       annotations: READ_ONLY,
     },
-    async ({ text, phrase, kind, ascendancy, limit, refresh }) => {
+    async ({ text, phrase, kind, ascendancy, tree, limit, refresh }) => {
       try {
         if (!text && !kind && !ascendancy) throw new Error('Give text, kind or ascendancy.');
-        const search = await searchPassives({ text, phrase, kind, ascendancy }, { refresh });
+        const search = await searchPassives({ text, phrase, kind, ascendancy, tree }, { refresh });
         const groups = groupPassives(search.passives);
         const lines = [
-          `## Passives: ${[text && `"${text}"`, kind, ascendancy].filter(Boolean).join(', ')}`,
+          `## Passives: ${[text && `"${text}"`, kind, ascendancy, tree !== 'all' && `${tree} tree`]
+            .filter(Boolean)
+            .join(', ')}`,
           ...(await ageLines(search.tables)),
           '',
           ...capped(

@@ -23,7 +23,7 @@ afterEach(async () => {
 
 describe('searchPassives', () => {
   it('lists keystones, then notables, then small passives, with choices as their own rows', async () => {
-    const { passives, tables } = await searchPassives({ text: 'flask' });
+    const { passives, tables } = await searchPassives({ text: 'flask', tree: 'character' });
     expect(passives.map((p) => [p.name, p.kind, p.ascendancy])).toEqual([
       ['Eternal Youth', 'keystone', null],
       ['Blood of Rage', 'notable', null],
@@ -33,27 +33,52 @@ describe('searchPassives', () => {
     ]);
     expect(tables[0]).toMatchObject({
       name: 'passive',
-      rows: 7,
-      sourceVersion: 'tree 1_0, Path of Building 2026-12-19',
+      rows: 11,
+      sourceVersion: 'tree 1_0, Path of Building 2026-12-19; RePoE 1.0.0.5.3',
     });
   });
 
   it('matches phrases and filters by kind and ascendancy', async () => {
     const names = async (query: Parameters<typeof searchPassives>[0]) =>
       (await searchPassives(query)).passives.map((p) => p.name);
-    expect(await names({ text: 'life flask', phrase: true })).toEqual([
+    expect(await names({ text: 'life flask', phrase: true, tree: 'character' })).toEqual([
       'Blood of Rage',
       'Mountain Splitter: Choice',
     ]);
-    expect(await names({ text: 'life flask', phrase: true, ascendancy: 'none' })).toEqual([
-      'Blood of Rage',
-    ]);
+    expect(
+      await names({ text: 'life flask', phrase: true, ascendancy: 'none', tree: 'character' }),
+    ).toEqual(['Blood of Rage']);
     expect(await names({ ascendancy: 'titan' })).toEqual([
       'Mountain Splitter',
       'Mountain Splitter: Choice',
     ]);
     expect(await names({ kind: 'jewel socket' })).toEqual(['Jewel Socket']);
     expect(await names({ text: 'WARRIOR' })).toEqual([]); // Class starts are left out
+  });
+
+  it('includes Atlas trees, with markup removed and unused nodes left out', async () => {
+    const atlas = (await searchPassives({ tree: 'atlas', text: 'tribute' })).passives;
+    expect(atlas.map((p) => [p.name, p.kind, p.tree, p.stats[0]])).toEqual([
+      [
+        'Royal Tithe',
+        'notable',
+        'atlas: Ritual',
+        '15% increased progress towards an Audience With The King when offering Tribute',
+      ],
+      [
+        'Increased Tribute',
+        'small',
+        'atlas: Ritual',
+        'Monsters Sacrificed at Ritual Altars grant 5% increased Tribute',
+      ],
+    ]);
+    const all = await searchPassives({ text: 'flask' });
+    expect(all.passives.at(-1)).toMatchObject({ name: 'Flask Hoard', tree: 'atlas' });
+    expect((await searchPassives({ text: 'flask', tree: 'atlas' })).passives).toHaveLength(1);
+    expect(
+      (await searchPassives({ text: 'twisted pursuit', phrase: true })).passives[0],
+    ).toMatchObject({ tree: 'genesis', stats: ['brequel reward belt chance : 5'] });
+    expect((await searchPassives({ text: 'wall tower', phrase: true })).passives).toEqual([]);
   });
 });
 

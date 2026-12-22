@@ -102,6 +102,7 @@ describe('searchKeyword', () => {
     expect(first.passives.map((p) => p.name)).toEqual([
       'Blood of Rage',
       'Mountain Splitter: Choice',
+      'Flask Hoard', // Atlas tree
     ]);
 
     const all = search.results.flatMap((r) => r.uniques.map((u) => `${r.term}: ${u.name}`));

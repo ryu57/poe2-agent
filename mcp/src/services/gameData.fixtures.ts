@@ -193,6 +193,50 @@ export const TREE_DATA: PassiveData = {
 }`,
   pobUpdatedAt: Date.UTC(2026, 11, 19),
   gameVersion: '1.0.0.5.3',
+  atlas: [
+    {
+      file: 'Atlas',
+      tree: 'atlas',
+      json: JSON.stringify({
+        passives: {
+          '1': { name: 'Atlas Start', is_atlas_root: true, stat_text: [] },
+          '11': {
+            name: 'Royal Tithe',
+            is_notable: true,
+            stat_text: [
+              '15% increased progress towards an [AudienceWithTheKing|Audience With The King] when offering Tribute',
+            ],
+            atlas_subtree: { id: 'Ritual' },
+          },
+          '12': {
+            name: 'Increased Tribute',
+            stat_text: [
+              'Monsters Sacrificed at [ContainsRitual|Ritual Altars] grant 5% increased Tribute',
+            ],
+            atlas_subtree: { id: 'Ritual' },
+          },
+          '13': { name: '[DNT-UNUSED] Wall Tower', is_notable: true, stat_text: ['Unused'] },
+          '14': {
+            name: 'Flask Hoard',
+            stat_text: ['Life Flasks found in Maps have 10% more charges'],
+          },
+        },
+      }),
+    },
+    {
+      file: 'BrequelTree',
+      tree: 'genesis',
+      json: JSON.stringify({
+        passives: {
+          '10': {
+            name: 'Twisted Pursuit',
+            is_notable: true,
+            stats: { brequel_reward_belt_chance_: 5 },
+          },
+        },
+      }),
+    },
+  ],
 };
 
 const uniqueFile = `return {

@@ -83,6 +83,7 @@ const passive = (name: string, extra: Partial<PassiveEntry> = {}): PassiveEntry 
   ascendancy: null,
   forClass: null,
   stats: ['10% increased Life Recovery from Flasks'],
+  tree: 'character',
   ...extra,
 });
 

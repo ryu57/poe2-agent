@@ -71,6 +71,14 @@ entry. Tell the player in one line. Facts about one player's build go in the bui
 - Elemental Focus stops a skill inflicting elemental ailments. That includes shock, which Shock and Awe
   needs to build Glory. [data]
 
+## Curses
+
+- Curses are spells and need no wand. Below gem level 19 they don't apply to enemies above a level: Elemental
+  Weakness level 14 stops at monster level 72, level 17 at 78, level 19 and up has no limit. So a curse for maps
+  needs a gem of level 19 or more, which needs character level 84. [data]
+- Intelligence gems need about 1.75 Intelligence per character level of the gem's requirement (wiki table up to
+  level 18: 35 Intelligence). Extrapolated, level 19-20 needs roughly 150-160. Confirm in game. [wiki, estimate]
+
 ## Empowered and boosted attacks
 
 - Being empowered gives nothing by itself; the source says what it adds. Different sources stack. [wiki]
@@ -127,6 +135,16 @@ entry. Tell the player in one line. Facts about one player's build go in the bui
   https://www.poe2wiki.net/wiki/Guard, https://www.poe2wiki.net/wiki/Armour_Break
 
 ## Atlas content
+
+- Defeating a pinnacle boss grants 3 Atlas passive points for its own mechanic tree (not Expedition). Ritual's
+  pinnacle is the Bodach, not the King in the Mists. Route: offered Tribute fills the bar for An Audience with the
+  King; the King drops the Head of the King, which starts the Rite of the Nameless (5 linked maps) in Caer Tarth.
+  Rite maps give Ritual tree points, and their 5 effigy pieces open the Bodach. Rite Rituals can't add Tribute to the
+  bar. Royal Lenience lets offered Tribute still defer items; Invigorated Sacrifices halves the Tribute penalty for
+  revived monsters. [wiki]
+- Ritual Atlas tree nodes for Audiences: Royal Tithe (15% increased progress when offering Tribute), Prayer and
+  Pledge (10% of Tribute spent also counts towards an Audience), 18 small Increased Tribute nodes (5% each), Ancient
+  Enmities (25% more Tribute from Spirit-Influenced or Possessed monsters). [data, RePoE 1.0.0.5.3]
 
 - The 1.0 atlas tree has 75 passives and can be filled completely. Points can't be refunded, but choice
   passives can be switched freely. Older guides and the wiki's node list still show removed passives.

@@ -172,7 +172,7 @@ export async function searchKeyword(
       augments: fresh('augment', affixSearch.augments, (a) => `${a.name}|${a.slot}`),
       uniques: fresh('unique', [...classUniques, ...affixSearch.uniques], (u) => u.name),
       gems: fresh('gem', gemSearch.gems, (g) => `${g.name}|${g.uniqueOnly}`),
-      passives: fresh('passive', passiveSearch.passives, (p) => `${p.id}|${p.forClass}`),
+      passives: fresh('passive', passiveSearch.passives, (p) => `${p.tree}|${p.id}|${p.forClass}`),
     });
   }
   const byName = new Map(tables.map((table) => [table.name, table]));

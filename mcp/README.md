@@ -22,7 +22,7 @@ All data is sourced from **public APIs only**. No API keys, no GGG OAuth registr
 | `poe2_affix_search`     | What a unique does (with the skills it grants), which items can roll a modifier, and what an item can roll   | [RePoE](https://repoe-fork.github.io/poe2/) + Path of Building (saved locally)                  |
 | `poe2_keyword`          | A game keyword's definition, related terms, and every modifier, rune, unique, gem and passive that uses them | [RePoE](https://repoe-fork.github.io/poe2/) + Path of Building (saved locally)                  |
 | `poe2_gem_search`       | Search every skill and support gem by text, tag or skill type, Lineage and unique-only included              | [RePoE](https://repoe-fork.github.io/poe2/) + Path of Building (saved locally)                  |
-| `poe2_passive_search`   | Search the whole passive tree and every ascendancy by text, without a build                                  | Path of Building (saved locally)                                                                |
+| `poe2_passive_search`   | Search the passive tree, every ascendancy and the Atlas trees by text, without a build                       | Path of Building + RePoE (saved locally)                                                        |
 | `poe2_data_status`      | Every table of the local game database with its source, version and date, and refreshing them                | Local                                                                                           |
 | `poe2_meta_builds`      | Ladder class distribution with percentages and trends                                                        | [poe.ninja](https://poe.ninja/poe2)                                                             |
 | `poe2_log_summary`      | Parse local game logs: zones, sessions, player events                                                        | Local logs                                                                                      |
@@ -142,7 +142,7 @@ Prices from poe.ninja are saved in `mcp/.cache/prices` and reused for a day, als
 | `affixes`  | `mod`, `base`, `tag_set`, `roll`, `augment`, `unique_item`, `unique_mod` | RePoE modifiers, bases and runes; Path of Building uniques; poe2db.tw odds |
 | `gems`     | `gem`                                                                    | RePoE skill gems and skills; Path of Building gem families and tiers       |
 | `keywords` | `keyword`, `keyword_link`                                                | RePoE keyword popups                                                       |
-| `passives` | `passive`                                                                | Path of Building's newest passive tree                                     |
+| `passives` | `passive`                                                                | Path of Building's newest passive tree, and RePoE's Atlas tree exports     |
 
 The `data_table` table logs every table's source, source version, game version, download time and row
 count. Every result shows the age of the tables it used, and warns when they are older than two weeks

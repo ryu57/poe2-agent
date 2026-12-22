@@ -76,7 +76,7 @@ made the answer better or faster.
 | What a unique does, or which uniques have a mod       | `poe2_affix_search` (`item` or `source: unique`)                     |
 | What a keyword means, and what works with it          | `poe2_keyword` (modifiers, runes, uniques, gems and passives)        |
 | Gems by text or tag, Lineage and unique-only ones     | `poe2_gem_search`                                                    |
-| Passives anywhere on the tree, without a build        | `poe2_passive_search`                                                |
+| Passives anywhere on the tree or Atlas trees          | `poe2_passive_search` (`tree: atlas` for Atlas and mechanic trees)   |
 | How old the saved game data is, or refreshing it      | `poe2_data_status`                                                   |
 | Currency, runes, uncut gems, uniques                  | `poe2_item_price`, `poe2_currency_check`                             |
 | Compare with a ladder or friend's build               | `poe2_pob_compare`                                                   |

@@ -88,6 +88,15 @@ of attacks is empowered.
   40%; about 950), Rigwald's Ferocity (set 1: 30% attack speed, 15% less damage; set 2: 30% more damage, 10% less
   speed; about 957), Meginord's Pride (20% more damage but a 30 Glory requirement; poor on spammed skills). Uhtred's
   Omen and Augury give only +2 levels. [data, poe.ninja]
+- **The Fallen Formation** (Lamellar Mail, about 110 chaos 2026-12-22): grants Enduring Legacy, a meta gem that keeps
+  socketed banners' auras on permanently with no Glory, at 50% less aura magnitude and 41% less area, for 60 Spirit
+  per banner. Several banners can be socketed. The body gives +60 Spirit, 15-20% cooldown recovery and 90-125%
+  armour and evasion, but no life or resistances. [data]
+- **Warcries and curses for melee** (1.0): warcries can be used while holding a Ready Stance. Intimidate and Infernal
+  Cry (49% extra fire on empowered attacks) suit any melee attack; Ancestral Cry needs Glory from ignites, Seismic Cry
+  needs slams, Fortifying Cry needs a shield. Curses cost 178 mana at level 20 and land after 1.5 seconds: Elemental
+  Weakness -59% elemental resistances, Enfeeble 29% less damage dealt, Vulnerability ignores about 19,000 armour.
+  [data]
 - **Life flask synergies** (1.0): Uhtred's Rite (Lineage, about 2 chaos) gives cooldown skills 20% more damage if a
   Life Flask was used in the past 8 seconds; it works on Rain of Blades and its Falling Blades, and on Forge of the
   Molten One's eruptions (not its flares). Blood of the Warrior holds Rage and gives Rage when hit, which suits
