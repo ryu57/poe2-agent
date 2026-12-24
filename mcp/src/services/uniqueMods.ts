@@ -17,8 +17,9 @@ export const POB_UNIQUES_COMMITS_URL =
 
 /** PoB's files, one per kind of item. Some are still empty. */
 export const UNIQUE_FILES = (
-  'amulet axe belt body boots bow claw crossbow dagger flail flask focus gloves helmet jewel mace ' +
-  'quiver ring sceptre shield spear staff sword talisman traptool wand'
+  'amulet axe belt body boots bow buckler claw crestshield crossbow dagger flail flask focus gloves ' +
+  'helmet jewel mace quarterstaff quiver ring sceptre soulcore spear staff sword talisman targe ' +
+  'tincture towershield traptool wand'
 ).split(' ');
 
 /** PoB builds these with code because their modifiers vary too much, so they can't be read. */
