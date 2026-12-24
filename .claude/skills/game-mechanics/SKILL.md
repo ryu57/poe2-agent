@@ -97,15 +97,24 @@ entry. Tell the player in one line. Facts about one player's build go in the bui
 - A life flask that recovers over time can't be used at full life, and its effect ends when life is full.
   Overflowing life (Abundance) counts as full. Instant Recovery flasks are a reported exception, not confirmed
   in 1.0. Olroth's Resolve has no instant recovery in 1.0 (it turns Runic Ward into Guard). [wiki, forum, data]
+- Blood of the Warrior can be used at full or overflowing life, unlike normal life flasks (tested 2026-12-22). It heals
+  90% less, so it isn't an emergency heal. [player, data]
 - Meginord's Girdle's "Rage when any Life Flask effect ends": a normal flask whose effect is cut short because life
   filled up gave no Rage in a test, while Blood of the Warrior ("Effect is not removed when Unreserved Life is
   Filled") gave it every time. Probably "removed" doesn't count as "ends". Not confirmed as intended. [player, data]
+- Players have a base Stun Threshold equal to maximum life, and normally only get Light Stuns (about half a second).
+  Chance follows damage taken after armour as a share of that; low chances count as 0 (under 10% or 15%: the game's own
+  texts differ). Monster physical damage has 100% more chance and melee 33% more. Each Light Stun in the past 4 seconds
+  gives 50% more threshold. So high armour stops small hits from stunning at all. [data, wiki, 2026-12-22]
 - Only the strongest leech works at a time, for 1 second each, and it stops at full life. So one big hit
   leeches better than many small ones. [wiki]
 - Leech counts the damage type after conversion. [wiki]
 
 - **Rares that siphon mana**: the drain and lightning damage sit near the edge of the circle, and it also stops mana recovery. Move in
   close or leave the circle. Sword Slash costs no mana, so it still works. [wiki, data]
+- "Every Rage also grants X" (such as 1% increased Armour) is multiplied by Rage effect, so Berserk and Bladekeeper raise
+  it. It's still "increased", so it adds to other increases: at 350% increased Armour, 100% more points gives about 22%
+  more armour in total. [wiki, Path of Building code, 2026-12-22]
 - **Berserk** costs 0.1% of maximum life per Rage each second while Rage isn't dropping: 44 Rage is 4.4% a second. [data]
 
 ## Sword base bonuses
@@ -136,12 +145,36 @@ entry. Tell the player in one line. Facts about one player's build go in the bui
 
 ## Atlas content
 
+- Dying in endgame areas costs 10% of the current level's experience. An active Omen of Amelioration cuts that to
+  2.5% and is only used up on death, but only one combat omen triggers per map: a second death there costs the full
+  10%. Pinnacle areas don't take experience or the omen. [wiki, 2026-12-22]
+- All combat omens share that limit of one per map. Omen of Resurgence (full life, mana and energy shield on reaching low
+  life) usually triggers before death, so it uses up the map's omen and Amelioration then does nothing. Both can
+  be active at once (tested 2026-12-22); the limit is on triggering. [wiki item text, player]
 - Defeating a pinnacle boss grants 3 Atlas passive points for its own mechanic tree (not Expedition). Ritual's
   pinnacle is the Bodach, not the King in the Mists. Route: offered Tribute fills the bar for An Audience with the
   King; the King drops the Head of the King, which starts the Rite of the Nameless (5 linked maps) in Caer Tarth.
   Rite maps give Ritual tree points, and their 5 effigy pieces open the Bodach. Rite Rituals can't add Tribute to the
   bar. Royal Lenience lets offered Tribute still defer items; Invigorated Sacrifices halves the Tribute penalty for
   revived monsters. [wiki]
+- Atlas strategy (1.0 guides): mechanic trees have their own points, earned only from that mechanic, so the usual
+  advice is to fill the main tree, then specialise one mechanic before adding a second. Tablets of a mechanic drop
+  from that mechanic, so a focused setup mostly sustains its own tablets; generic Precursor Tablets drop in maps.
+  Check prices before deciding what to sell: the Head of the King has sold for more than the Audience (44 against 26
+  chaos on 2026-12-22). [guides, poe.ninja]
+- Atlas Masters (1.0): Jado, Doryani and Hilda each have 12 passives in four rows of three; one Master is active at a
+  time, with up to 4 of its unlocked passives (several from one row is allowed [player]), and switching is free. Doryani's Disengaged Safeties ("Map Areas
+  are Irradiated") replaces Irradiated tablets; Stitch the Flesh adds a map revival. Guides call Doryani the default
+  for mapping, Hilda for bosses and tablets, Jado for strongboxes, uniques and anomalies. [guides, Dec 2026]
+- Ritual boss drops. King in the Mists: Head of the King always, Pragmatism about 6% (rates from 0.3.0, before the 1.0
+  rework of that armour). Bodach (100 kills in 0.5.0): always one unique, usually a cheap one; Carved Majesty 2%,
+  Periphery 5%. On 2026-12-23 the money was in the Head (41 chaos), Pragmatism (380+) and Carved Majesty (307). [wiki, poe.ninja]
+- Bodach entry with five Call of the Shadows gave the player unlimited revives (2026-12-23), although the wiki says
+  repeatable pinnacle keys allow only 2. That kill raised their Ritual points; whether repeat kills do too is unconfirmed. [player, wiki]
+- Delirium quest: The Withered Willow, then foggy maps (1 Delirium point each, kill the map boss while the fog is up),
+  fog to 100%, Simulacrum (7 waves), then the Raven Trickster, opened with Raven's Reflection. The wiki says he gives 3
+  points, Maxroll says 2 each time he's killed. Repeats come from Grand Mirrors, whose fog can't cover maps that give
+  Atlas points. A tradable Reflection was 88 chaos on 2026-12-23. [wiki, Maxroll, poe.ninja]
 - Ritual Atlas tree nodes for Audiences: Royal Tithe (15% increased progress when offering Tribute), Prayer and
   Pledge (10% of Tribute spent also counts towards an Audience), 18 small Increased Tribute nodes (5% each), Ancient
   Enmities (25% more Tribute from Spirit-Influenced or Possessed monsters). [data, RePoE 1.0.0.5.3]

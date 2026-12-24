@@ -38,6 +38,10 @@ of attacks is empowered.
 | Fortifying Cry | Shield Wave, and Guard for you                          | Needs an armoured shield                |
 
 - **How many attacks**: Infernal Cry, Intimidate and Seismic Cry empower one per 10 enemy Power, up to 5. A normal pack or a boss is about 15 to 20 Power, so expect 1 or 2. Weapon Mastery: Ruin adds one.
+- **Is it worth the time?** A warcry takes 0.8 of every 8 seconds, about 10% of attack time. On a boss it empowers 2
+  attacks, so Infernal Cry on a skill used twice a second adds little on average. Intimidate's debuff (10% increased
+  damage taken, 10% reduced damage dealt) lasts the full 8 seconds, but doesn't add to other Intimidate sources, such
+  as Weapon Mastery: Determination (on kill). [data, estimate, 2026-12-22]
 - **More often**: an Endurance Charge skips the cooldown. Enraged Warcry II spends 15 Rage instead.
 - **As a Rage source**: Raging Cry gives 4 Rage per 5 Power, a large burst at the start of a fight.
 - **With Ready Stance**: warcries don't end it, so cry while holding it, then release the big hit.
@@ -72,7 +76,8 @@ of attacks is empowered.
   rare or unique in Presence), For Honour (1 per Boosted Skill), Meginord's Girdle (10 a second after a life flask),
   Fury of the King talisman, Daresso's Defiance (1 when hit). Rune of Renown (gloves), Caged Mammoth and a desecrated
   helmet suffix raise generation. A 0.5 second cooldown per enemy applies. [data, wiki]
-- **Meginord's Girdle with overflowing life** (Abundance): you must drop below full to press the flask. Ways to
+- **Meginord's Girdle with overflowing life** (Abundance): use Blood of the Warrior, which works at
+  full life. With a normal life flask you must drop below full to press it. Ways to
   lose life: Lifetap on a main skill that leeches little, Atziri's Impatience (25% of life and mana per cooldown
   skill), Uhtred's Chalice (5% life a second without Runic Ward), the mana flask prefix "Removes 15% of Mana
   Recovered from Life", Berserk without Vitality II. [data]
@@ -171,3 +176,20 @@ build already had, such as basic sword nodes, aren't here.
 - **Heart of the Well** (3) and **Prism of Belief** (3) were the common unique jewels. Prism of Belief
   raises one skill's level, so look for the main skill.
 - The ladder characters had 10,000 to 34,000 armour, apart from one evasion build at 932.
+
+## Charms
+
+- Charms are only normal, magic or unique, so one prefix and one suffix at most. They fire by themselves. [wiki]
+- 15 ladder Duelists (level 87 to 100, December 2026): 13 used a Thawing Charm, 9 Stone, 8 Silver, none Grounding. Most magic
+  ones had middling rolls. Common uniques: For Utopia (200% of Armour, 5 players), The Fall of the Axe (Onslaught, 3).
+- The same 15 also used Dousing (3), Golden (3), Staunching (2), Antidote (2), Topaz (2) and Amethyst (1).
+- **Bleeding ignores armour**: 30% of the hit's physical damage before mitigation, per second for 5 seconds, doubled while
+  moving. So a Staunching Charm suits armour builds. Ignite is 20% of fire damage and is cut by fire resistance. [data]
+- Good prefixes: Guard (up to 500), Duration, Life. Good suffixes: 0.25 charges a second (works on bosses), chance to gain
+  a charge on kill (mapping), reduced charges per use. [data, 2026-12-22]
+- Pick charms by what actually happens to the player: ask first. A Stone Charm does nothing for someone never stunned.
+- Charges, out of 40: Thawing uses 40 (3 seconds), Staunching 30 (3 seconds), Silver, Ruby and Topaz 20 (3, 4 and 4 seconds). At 0.25 charges
+  a second, Thawing needs 160 seconds to refill, so charges on kill suit mapping better. [wiki, 2026-12-22]
+- Cheap uniques for melee: Ngamahu's Chosen (Ruby, up to maximum Rage on a fire hit) and Valako's Roar (Topaz, a Frenzy Charge
+  on a lightning hit). Untested. More Rage also raises Berserk's life drain. [data, 2026-12-22]
+- For Utopia starts after the hit that stuns, so it protects from the following hits, not the first. [wiki]

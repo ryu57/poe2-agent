@@ -82,6 +82,13 @@ two items as if both had the runes the player would use.
 - **Cadigan's Epiphany**: gives up the gloves' rune sockets for a jewel socket.
 - **Aldur's Legacy**: destroys a Kalguuran or Ezomyte unique and makes a rune with its power. Very expensive.
 
+## Runeforging low-level uniques
+
+- The Verisium Anvil can raise many low-level uniques to a "Runeforged", then "Runemastered" base. The item keeps
+  its modifiers. Corrupted, mirrored and sanctified items can't be runeforged, so do it first. Costs Verisium, sometimes more. [wiki]
+- The gain can be large: Horns of Brynden goes from 49 armour to about 380, or 538 with 20% quality and a Greater Iron
+  Rune (worked out from trade listings, 2026-12-22). Check the price of a finished one first. [trade]
+
 ## Sources
 
 - Values: game data in the affix database
